@@ -73,19 +73,19 @@ export default function CreateLesson() {
         <div className="space-y-6 lg:col-span-2">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
             <div>
-              <label className="mb-1 block text-sm font-medium">Lesson title</label>
-              <input className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Photosynthesis Basics" />
+              <label htmlFor="title" className="mb-1 block text-sm font-medium">Lesson title</label>
+              <input id="title" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Photosynthesis Basics" />
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-sm font-medium">Language</label>
-                <select className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={language} onChange={(e) => setLanguage(e.target.value)}>
+                <label htmlFor="language" className="mb-1 block text-sm font-medium">Language</label>
+                <select id="language" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={language} onChange={(e) => setLanguage(e.target.value)}>
                   {langs?.items.map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">Voice</label>
-                <select className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={voice} onChange={(e) => setVoice(e.target.value)}>
+                <label htmlFor="voice" className="mb-1 block text-sm font-medium">Voice</label>
+                <select id="voice" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={voice} onChange={(e) => setVoice(e.target.value)}>
                   {selectedLang?.voices.map((v) => <option key={v} value={v}>{v}</option>)}
                 </select>
               </div>
@@ -96,8 +96,8 @@ export default function CreateLesson() {
               {fileName && <p className="mt-1 text-xs text-[var(--muted)]">Extracted from: {fileName}. Review and edit before generating.</p>}
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium">Lesson content</label>
-              <textarea className="min-h-52 w-full rounded-xl border border-[var(--border)] px-4 py-3" value={content} onChange={(e) => setContent(e.target.value)} placeholder="Paste or review extracted educational content..." />
+              <label htmlFor="content" className="mb-1 block text-sm font-medium">Lesson content</label>
+              <textarea id="content" className="min-h-52 w-full rounded-xl border border-[var(--border)] px-4 py-3" value={content} onChange={(e) => setContent(e.target.value)} placeholder="Paste or review extracted educational content..." />
               <div className="mt-1 text-xs text-[var(--muted)]">{content.length} characters</div>
             </div>
             {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
