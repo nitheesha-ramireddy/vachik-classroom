@@ -109,3 +109,17 @@ As of this research:
 - CPU inference is feasible per model card; GPU not required.
 - Hugging Face token may be needed for gated/private models; this model is not gated (`gated:false`).
 - `espeak-ng` system package may be needed for English/misaki path.
+
+## Phase 11 investigation update (2026-11-30)
+
+Re-checked for official `vachik` runtime:
+- PyPI: `vachik`, `vachik-tts`, `vachik-bhava` - no matching distributions.
+- GitHub: no official Vachik runtime repository found (search `vachik language:python` returned unrelated repos).
+- Swecha GitLab: searched `vachik`, `bhava`, `spanda`, viswam group projects - no runtime repo found.
+- Hugging Face: `viswamaicoe` has 9 model repos and no code/runtime repo; Bhava model repo contains only weights/config/tokenizer/voices/license/README. Cloned with `GIT_LFS_SKIP_SMUDGE=1` - no Python source.
+- Model card source link remains placeholder `<code-repo-url>`.
+
+**Blocker**: Official Vachik runtime package referenced by model card is not publicly published/discoverable. Real inference cannot be verified without the official runtime or a documented alternative loader published by maintainers.
+
+**Concrete question for Swecha/VISWAM.AI maintainers**:
+> Where is the official `vachik` Python runtime (documented in `viswamaicoe/vachik-bhava-indic-82M` model card as `pip install "vachik[bhava]"` / `import vachik; vachik.from_pretrained(...)`) published? Please provide the PyPI package name/version, Git repository URL, or installation instructions, and confirm supported Python versions and required system dependencies (e.g., espeak-ng).
