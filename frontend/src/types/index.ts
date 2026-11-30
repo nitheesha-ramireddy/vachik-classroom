@@ -1,0 +1,47 @@
+export type LessonStatus = 'draft' | 'generating' | 'ready' | 'failed'
+
+export interface Lesson {
+  id: string
+  title: string
+  content: string
+  language: string
+  voice: string | null
+  status: LessonStatus
+  audio_url: string | null
+  download_url: string | null
+  audio_duration_seconds: number | null
+  audio_size_bytes: number | null
+  error_message: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface LessonListResponse {
+  items: Lesson[]
+  total: number
+}
+
+export interface LanguageInfo {
+  code: string
+  name: string
+  voices: string[]
+}
+
+export interface LanguagesResponse {
+  items: LanguageInfo[]
+  default_model_id: string
+  provider: string
+  provider_available: boolean
+  provider_message: string | null
+}
+
+export interface GenerationResponse {
+  lesson_id: string
+  status: string
+  message: string
+  audio_url: string | null
+  download_url: string | null
+  duration_seconds: number | null
+  language: string | null
+  voice: string | null
+}
