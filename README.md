@@ -1,93 +1,195 @@
-# vachik-classroom
+# Vachik Classroom
 
+AI-powered learning audio platform that converts study materials into spoken lessons using Swecha's Vachik Text-to-Speech (TTS) models.
 
+## What it does
 
-## Getting started
+- Create lessons from pasted text or uploaded TXT/PDF documents.
+- Select a Vachik-supported language and voice.
+- Generate lesson audio through a dedicated Vachik TTS service layer.
+- Play, seek, replay, download, and manage generated lesson audio.
+- Store lesson metadata in SQLite and audio files in local storage.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Vachik model research
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Official collection: https://huggingface.co/collections/viswamaicoe/vachik-tts
 
-## Add your files
+Recommended model for this app: **`viswamaicoe/vachik-bhava-indic-82M`** (multilingual Bhava model, 7 Indian languages + Indian English, 21 voices, 42 MB, CC-BY-SA-4.0).
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+See [docs/vachik-model-research.md](docs/vachik-model-research.md) for full research findings.
 
+### Important integration note
+
+The Bhava model card documents a `vachik` Python runtime:
+
+```bash
+pip install "vachik[bhava]"
 ```
-cd existing_repo
-git remote add origin https://code.swecha.org/R.Nitheesha/vachik-classroom.git
-git branch -M main
-git push -uf origin main
+
+```python
+import vachik
+tts = vachik.from_pretrained("viswamaicoe/vachik-bhava-indic-82M")
+audio = tts("text", voice="syspin_te_f")
+vachik.save_wav("out.wav", audio, tts.sample_rate)
 ```
 
-## Integrate with your tools
+As of 2026-11-30, the `vachik` package was not discoverable on PyPI/GitHub/Swecha GitLab during research. This repository implements a real `VachikProvider` that uses the documented API when the runtime is installed, and a deterministic `MockTTSProvider` for local development/tests. Mock mode is explicitly labeled and never represented as Vachik inference.
 
-* [Set up project integrations](https://code.swecha.org/R.Nitheesha/vachik-classroom/-/settings/integrations)
+## Tech stack
 
-## Collaborate with your team
+- **Backend**: Python, FastAPI, Pydantic, SQLAlchemy, SQLite, Pytest, HTTPX
+- **Frontend**: React, TypeScript, Vite, Tailwind CSS, React Router, Axios, Vitest, React Testing Library, Playwright
+- **TTS**: Vachik provider abstraction (`vachik` real provider + `mock` deterministic provider)
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Repository structure
 
-## Test and Deploy
+```text
+backend/
+  app/
+    api/routes/        # health, languages, lessons, documents
+    core/              # config, exceptions
+    database/          # SQLAlchemy engine/session/base
+    models/            # Lesson model
+    schemas/           # Pydantic request/response schemas
+    services/
+      tts/             # base, vachik, mock, factory
+      audio_storage.py
+      document_parser.py
+      lesson_service.py
+    main.py
+  tests/
+frontend/
+  src/
+    api/               # API client
+    components/        # Layout, AudioPlayer
+    pages/             # Dashboard, CreateLesson, LessonLibrary, LessonDetails
+  e2e/                 # Playwright smoke tests
+docs/
+```
 
-Use the built-in continuous integration in GitLab.
+## Setup
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+### Prerequisites
 
-***
+- Python 3.11+ (developed/tested with 3.13)
+- Node.js 20+ and npm
+- Optional for real Vachik inference: install official Vachik runtime when available, model cache/download access, and `espeak-ng` for English text paths as documented by the model.
 
-# Editing this README
+### Backend
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+# For deterministic local mode:
+# TTS_PROVIDER=mock
+uvicorn app.main:app --reload --port 8000
+```
 
-## Suggestions for a good README
+API: http://localhost:8000  
+Health: http://localhost:8000/api/health
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### Frontend
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm run dev
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+App: http://localhost:5173
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Environment variables
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+See `backend/.env.example` and `frontend/.env.example`.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+| Variable | Default | Description |
+|---|---|---|
+| `TTS_PROVIDER` | `vachik` | `vachik` or `mock` |
+| `VACHIK_MODEL_ID` | `viswamaicoe/vachik-bhava-indic-82M` | Hugging Face model ID |
+| `VACHIK_CACHE_DIR` | empty | Optional model cache dir |
+| `VACHIK_DEVICE` | `cpu` | Device hint for runtime |
+| `HF_TOKEN` | empty | Optional HF token for gated/private models |
+| `DATABASE_URL` | `sqlite:///./data/vachik_classroom.db` | SQLite DB URL |
+| `MAX_TEXT_LENGTH` | `5000` | Max lesson/document chars |
+| `MAX_UPLOAD_SIZE_MB` | `10` | Upload size limit |
+| `VITE_API_BASE_URL` | `http://localhost:8000/api` | Frontend API base |
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## API endpoints
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Health and TTS provider status |
+| GET | `/api/languages` | Supported languages/voices |
+| GET | `/api/lessons` | List lessons (`q`, `language` filters) |
+| POST | `/api/lessons` | Create lesson |
+| GET | `/api/lessons/{id}` | Get lesson |
+| DELETE | `/api/lessons/{id}` | Delete lesson and audio |
+| POST | `/api/lessons/{id}/generate` | Generate audio |
+| POST | `/api/documents/extract` | Extract text from TXT/PDF |
+| GET | `/api/lessons/{id}/audio` | Stream/play audio |
+| GET | `/api/lessons/{id}/download` | Download audio |
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Testing
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### Backend
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```bash
+cd backend
+TTS_PROVIDER=mock ../backend/.venv/bin/pytest -q
+# or after activating venv:
+TTS_PROVIDER=mock pytest -q
+```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Lint:
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```bash
+cd backend
+../backend/.venv/bin/ruff check app tests
+```
 
-## License
-For open source projects, say how it is licensed.
+### Frontend
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+```bash
+cd frontend
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+### Playwright E2E
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+E2E uses mock TTS provider via Playwright `webServer` configuration.
+
+### Real Vachik smoke test (separate)
+
+When the official `vachik` runtime and model are available:
+
+```bash
+cd backend
+TTS_PROVIDER=vachik VACHIK_MODEL_ID=viswamaicoe/vachik-bhava-indic-82M pytest -q tests/test_real_vachik_smoke.py
+```
+
+(See `docs/testing.md` for gating details; real-model test should be skipped unless explicitly enabled.)
+
+## Live demo
+
+1. Start backend with `TTS_PROVIDER=mock` for deterministic demo, or `TTS_PROVIDER=vachik` when runtime/model are available.
+2. Start frontend.
+3. Open dashboard, create a lesson, generate speech, play audio.
+4. Upload TXT/PDF, review extracted text, generate.
+5. Open library, search, play, download, delete.
+
+## License/attribution notes
+
+Vachik Bhava model is CC-BY-SA-4.0; follow model card attribution requirements when using real model outputs. This repository does not bundle model weights.
