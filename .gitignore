@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.db
+*.sqlite3
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Env/secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Audio/generated data
+backend/storage/audio/
+backend/storage/uploads/
+backend/data/
+
+# OS/IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Model caches
+.cache/
+models/
