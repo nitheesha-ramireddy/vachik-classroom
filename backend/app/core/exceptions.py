@@ -1,6 +1,9 @@
 from fastapi import HTTPException, status
 
 
+UNPROCESSABLE_STATUS = getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422)
+
+
 class AppError(HTTPException):
     def __init__(self, status_code: int, detail: str, code: str = "app_error"):
         super().__init__(status_code=status_code, detail={"message": detail, "code": code})
@@ -13,7 +16,7 @@ class NotFoundError(AppError):
 
 class ValidationAppError(AppError):
     def __init__(self, detail: str):
-        super().__init__(status.HTTP_422_UNPROCESSABLE_ENTITY, detail, "validation_error")
+        super().__init__(UNPROCESSABLE_STATUS, detail, "validation_error")
 
 
 class TTSGenerationError(AppError):
