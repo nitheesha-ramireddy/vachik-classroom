@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import App from './App'
 
 vi.mock('./api/client', () => ({

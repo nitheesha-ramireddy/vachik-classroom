@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { audioUrl, generateLesson, getLesson } from '../api/client'
 import AudioPlayer from '../components/AudioPlayer'
@@ -10,8 +10,12 @@ export default function LessonDetails() {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const load = () => getLesson(id).then(setLesson).catch((e) => setError(e?.response?.data?.detail?.message || 'Failed to load lesson'))
-  useEffect(() => { load() }, [id])
+  const load = useCallback(() => {
+    return getLesson(id)
+      .then(setLesson)
+      .catch((e) => setError(e?.response?.data?.detail?.message || 'Failed to load lesson'))
+  }, [id])
+  useEffect(() => { void load() }, [load])
   const onGenerate = async () => {
     if (!lesson) return
     setLoading(true); setError(null); setStatus('Generating audio...')

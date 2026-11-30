@@ -21,9 +21,14 @@ export default function CreateLesson() {
   const [loading, setLoading] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
 
-  useEffect(() => { getLanguages().then(setLangs).catch((e) => setError(e?.response?.data?.detail?.message || 'Failed to load languages')) }, [])
+  useEffect(() => {
+    getLanguages()
+      .then(setLangs)
+      .catch((e) => setError(e?.response?.data?.detail?.message || 'Failed to load languages'))
+  }, [])
   const selectedLang = langs?.items.find((l) => l.code === language)
-  useEffect(() => { if (selectedLang && !selectedLang.voices.includes(voice)) setVoice(selectedLang.voices[0] || '') }, [language, langs])
+  const effectiveVoice =
+    selectedLang && selectedLang.voices.includes(voice) ? voice : (selectedLang?.voices[0] || '')
 
   const onUpload = async (file: File | null) => {
     if (!file) return
@@ -47,8 +52,8 @@ export default function CreateLesson() {
     if (!language) return setError('Please select a language.')
     setLoading(true); setStatus('Creating lesson and generating audio...')
     try {
-      const lesson = await createLesson({ title: title.trim(), content: content.trim(), language, voice: voice || undefined })
-      await generateLesson(lesson.id, voice || undefined)
+      const lesson = await createLesson({ title: title.trim(), content: content.trim(), language, voice: effectiveVoice || undefined })
+      await generateLesson(lesson.id, effectiveVoice || undefined)
       nav(`/lessons/${lesson.id}`)
     } catch (e: any) {
       setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Generation failed')
@@ -79,13 +84,13 @@ export default function CreateLesson() {
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <label htmlFor="language" className="mb-1 block text-sm font-medium">Language</label>
-                <select id="language" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={language} onChange={(e) => setLanguage(e.target.value)}>
+                <select id="language" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={language} onChange={(e) => { setLanguage(e.target.value); setVoice('') }}>
                   {langs?.items.map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}
                 </select>
               </div>
               <div>
                 <label htmlFor="voice" className="mb-1 block text-sm font-medium">Voice</label>
-                <select id="voice" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={voice} onChange={(e) => setVoice(e.target.value)}>
+                <select id="voice" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={effectiveVoice} onChange={(e) => setVoice(e.target.value)}>
                   {selectedLang?.voices.map((v) => <option key={v} value={v}>{v}</option>)}
                 </select>
               </div>
@@ -110,7 +115,7 @@ export default function CreateLesson() {
           <p className="mt-1 text-sm text-[var(--muted)]">Use a sample to quickly test the flow.</p>
           <div className="mt-4 space-y-3">
             {SAMPLES.map((s) => (
-              <button key={s.title} onClick={() => { setTitle(s.title); setContent(s.content); setLanguage(s.language) }} className="block w-full rounded-xl border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-muted)]">
+              <button key={s.title} onClick={() => { setTitle(s.title); setContent(s.content); setLanguage(s.language); setVoice('') }} className="block w-full rounded-xl border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-muted)]">
                 <div className="font-medium">{s.title}</div>
                 <div className="text-xs text-[var(--muted)]">{s.language.toUpperCase()}</div>
               </button>

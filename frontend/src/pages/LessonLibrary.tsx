@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { audioUrl, deleteLesson, listLessons } from '../api/client'
 import AudioPlayer from '../components/AudioPlayer'
@@ -9,9 +9,13 @@ export default function LessonLibrary() {
   const [q, setQ] = useState('')
   const [language, setLanguage] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const load = () => listLessons({ q: q || undefined, language: language || undefined }).then((r) => setLessons(r.items)).catch((e) => setError(e?.message || 'Failed to load'))
-  useEffect(() => { load() }, [])
-  const onDelete = async (id: string) => { if (!confirm('Delete this lesson?')) return; await deleteLesson(id); load() }
+  const load = useCallback(() => {
+    return listLessons({ q: q || undefined, language: language || undefined })
+      .then((r) => setLessons(r.items))
+      .catch((e) => setError(e?.message || 'Failed to load'))
+  }, [q, language])
+  useEffect(() => { void load() }, [load])
+  const onDelete = async (id: string) => { if (!confirm('Delete this lesson?')) return; await deleteLesson(id); await load() }
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
