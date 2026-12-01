@@ -4,7 +4,7 @@ AI-powered learning audio platform that converts study materials into spoken les
 
 ## What it does
 
-- Create lessons from pasted text or uploaded TXT/PDF documents.
+- Create lessons from pasted text or uploaded TXT, DOCX, PDF, or PPTX documents.
 - Select a Vachik-supported language and voice.
 - Generate lesson audio through a dedicated Vachik TTS service layer.
 - Play, seek, replay, download, and manage generated lesson audio.
@@ -102,8 +102,14 @@ See `backend/.env.example` and `frontend/.env.example`.
 | `VACHIK_DEVICE` | `cpu` | Device hint for runtime |
 | `HF_TOKEN` | empty | Optional HF token for gated/private models |
 | `DATABASE_URL` | `sqlite:///./data/vachik_classroom.db` | SQLite DB URL |
-| `MAX_TEXT_LENGTH` | `5000` | Max lesson/document chars |
-| `MAX_UPLOAD_SIZE_MB` | `10` | Upload size limit |
+| `MAX_TEXT_LENGTH` | `20000` | Max lesson text characters |
+| `MAX_EXTRACTED_TEXT_LENGTH` | `50000` | Max extracted document characters |
+| `MAX_UPLOAD_TXT_BYTES` | `102400` | Max TXT upload size (100 KB) |
+| `MAX_UPLOAD_DOCX_BYTES` | `5242880` | Max DOCX upload size (5 MB) |
+| `MAX_UPLOAD_PDF_BYTES` | `10485760` | Max PDF upload size (10 MB) |
+| `MAX_UPLOAD_PPTX_BYTES` | `10485760` | Max PPTX upload size (10 MB) |
+| `TTS_MAX_CHUNK_CHARS` | `1200` | Max chars per TTS chunk for long-text safeguards |
+| `TTS_MAX_CHUNKS` | `40` | Max TTS chunks per generation request |
 | `VITE_API_BASE_URL` | `http://localhost:8000/api` | Frontend API base |
 
 ## API endpoints
@@ -120,7 +126,7 @@ See `backend/.env.example` and `frontend/.env.example`.
 | GET | `/api/lessons/{lesson_id}` | Get lesson |
 | DELETE | `/api/lessons/{lesson_id}` | Delete lesson and audio |
 | POST | `/api/lessons/{lesson_id}/generate` | Generate audio for a lesson |
-| POST | `/api/documents/extract` | Extract text from TXT/PDF |
+| POST | `/api/documents/extract` | Extract text from TXT/DOCX/PDF/PPTX |
 | GET | `/api/lessons/{lesson_id}/audio` | Stream/play lesson audio |
 | GET | `/api/lessons/{lesson_id}/download` | Download lesson audio |
 

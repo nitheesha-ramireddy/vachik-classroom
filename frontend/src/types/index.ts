@@ -28,12 +28,25 @@ export interface LanguageInfo {
   voices: string[]
 }
 
+export interface UploadLimit {
+  ext: string
+  max_bytes: number
+  label: string
+}
+
+export interface ContentLimits {
+  max_text_length: number
+  max_extracted_text_length: number
+  upload_limits: UploadLimit[]
+}
+
 export interface LanguagesResponse {
   items: LanguageInfo[]
   default_model_id: string
   provider: string
   provider_available: boolean
   provider_message: string | null
+  limits?: ContentLimits
 }
 
 export interface GenerationResponse {

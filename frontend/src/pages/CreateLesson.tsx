@@ -18,10 +18,24 @@ const SAMPLES = [
   },
 ]
 
+const DEFAULT_MAX_TEXT = 20000
+const DEFAULT_MAX_EXTRACTED = 50000
+const DEFAULT_UPLOAD_LIMITS: Record<string, number> = {
+  '.txt': 100 * 1024,
+  '.docx': 5 * 1024 * 1024,
+  '.pdf': 10 * 1024 * 1024,
+  '.pptx': 10 * 1024 * 1024,
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function extOf(name: string): string {
+  const i = name.lastIndexOf('.')
+  return i >= 0 ? name.slice(i).toLowerCase() : ''
 }
 
 function preflightLanguageIssue(text: string, language: string): string | null {
@@ -60,6 +74,7 @@ export default function CreateLesson() {
   const [rawExtractedText, setRawExtractedText] = useState<string | null>(null)
   const [showOriginal, setShowOriginal] = useState(false)
   const [dragActive, setDragActive] = useState(false)
+  const [extractionWarning, setExtractionWarning] = useState<string | null>(null)
 
   useEffect(() => {
     getLanguages()
@@ -74,12 +89,41 @@ export default function CreateLesson() {
   const effectiveVoice =
     selectedLang && selectedLang.voices.includes(voice) ? voice : selectedLang?.voices[0] || ''
   const supportedCodes = (langs?.items || []).map((l) => l.code)
+  const maxTextLength = langs?.limits?.max_text_length ?? DEFAULT_MAX_TEXT
+  const maxExtractedLength = langs?.limits?.max_extracted_text_length ?? DEFAULT_MAX_EXTRACTED
+  const uploadLimits: Record<string, number> = { ...DEFAULT_UPLOAD_LIMITS }
+  for (const u of langs?.limits?.upload_limits ?? []) uploadLimits[u.ext.toLowerCase()] = u.max_bytes
   const contentIssue = preflightLanguageIssue(content, language)
-  const contentNote = !contentIssue ? contentInfo(content, language) : null
+  const contentLength = content.length
+  const remainingChars = maxTextLength - contentLength
+  const overTextLimit = contentLength > maxTextLength
+  const contentNote = !contentIssue && !overTextLimit ? contentInfo(content, language) : null
 
   const onUpload = async (file: File | null) => {
     if (!file) return
     setError(null)
+    setExtractionWarning(null)
+    const ext = extOf(file.name)
+    const allowed = Object.keys(uploadLimits)
+    if (!allowed.includes(ext)) {
+      setError(`Unsupported file type "${ext || 'unknown'}". Supported formats: TXT, DOCX, PDF, PPTX.`)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+    const maxBytes = uploadLimits[ext]
+    if (file.size > maxBytes) {
+      setError(
+        `${ext.replace('.', '').toUpperCase()} file is too large (${formatBytes(file.size)}). Maximum allowed is ${formatBytes(maxBytes)}.`,
+      )
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+    if (file.size === 0) {
+      setError('The selected file is empty. Please choose a file with content.')
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+
     setStatus('Extracting document...')
     setExtracting(true)
     setSelectedFile(file)
@@ -89,7 +133,17 @@ export default function CreateLesson() {
       setRawExtractedText(res.raw_text || null)
       setShowOriginal(false)
       if (!title) setTitle(res.filename.replace(/\.[^.]+$/, ''))
-      setStatus(`Extracted ${res.character_count} characters from ${res.filename}. Review and edit before generating.`)
+      if (res.over_limit) {
+        const msg =
+          res.message ||
+          `Extracted text is too long (${res.character_count} characters). Maximum allowed is ${res.limit ?? maxExtractedLength}. Please shorten or edit the content.`
+        setExtractionWarning(msg)
+        setStatus(`Extracted ${res.character_count} characters from ${res.filename}. Please shorten before generating.`)
+      } else {
+        setStatus(
+          `Extracted ${res.character_count} characters from ${res.filename}. Review and edit before generating.`,
+        )
+      }
     } catch (e: any) {
       setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Document extraction failed')
       setStatus(null)
@@ -113,6 +167,7 @@ export default function CreateLesson() {
     setSelectedFile(null)
     setRawExtractedText(null)
     setShowOriginal(false)
+    setExtractionWarning(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -120,6 +175,11 @@ export default function CreateLesson() {
     setError(null)
     if (!title.trim()) return setError('Lesson title is required.')
     if (!content.trim()) return setError('Lesson content cannot be empty.')
+    if (contentLength > maxTextLength) {
+      return setError(
+        `Lesson content is too long (${contentLength.toLocaleString()} characters). Maximum allowed is ${maxTextLength.toLocaleString()}.`,
+      )
+    }
     if (!language) return setError('Please select a language.')
     if (contentIssue) return setError(contentIssue)
     setLoading(true)
@@ -227,7 +287,7 @@ export default function CreateLesson() {
                     ref={fileInputRef}
                     id="file-upload"
                     type="file"
-                    accept=".txt,.pdf,text/plain,application/pdf"
+                    accept=".txt,.pdf,.docx,.pptx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
                     className="sr-only"
                     onChange={(e) => onUpload(e.target.files?.[0] || null)}
                   />
@@ -248,10 +308,10 @@ export default function CreateLesson() {
                     >
                       Browse files
                     </label>
-                    <span className="text-xs text-[var(--muted)]">TXT or PDF, up to 10 MB</span>
+                    <span className="text-xs text-[var(--muted)]">TXT, DOCX, PDF, PPTX</span>
                   </div>
                   <p className="mt-3 text-xs text-[var(--muted)]">
-                    The extracted text will appear below for review before audio generation.
+                    Max sizes: TXT {formatBytes(uploadLimits['.txt'])} · DOCX {formatBytes(uploadLimits['.docx'])} · PDF {formatBytes(uploadLimits['.pdf'])} · PPTX {formatBytes(uploadLimits['.pptx'])}
                   </p>
                 </div>
 
@@ -301,10 +361,20 @@ export default function CreateLesson() {
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Paste or review lesson content here..."
                 />
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-                  <span>{content.length} characters</span>
-                  <span>Review and edit before generating audio.</span>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className={overTextLimit ? 'font-medium text-red-700' : 'text-[var(--muted)]'}>
+                    {contentLength.toLocaleString()} / {maxTextLength.toLocaleString()} characters
+                    {overTextLimit
+                      ? ` (${Math.abs(remainingChars).toLocaleString()} over limit)`
+                      : ` (${remainingChars.toLocaleString()} remaining)`}
+                  </span>
+                  <span className="text-[var(--muted)]">Review and edit before generating audio.</span>
                 </div>
+                {overTextLimit && (
+                  <p className="mt-2 text-sm text-red-700" role="alert">
+                    Content exceeds the {maxTextLength.toLocaleString()} character limit. Please shorten it before generating audio.
+                  </p>
+                )}
                 {showOriginal && rawExtractedText && (
                   <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-4">
                     <div className="mb-2 text-xs font-medium text-[var(--text)]">Original extracted text</div>
@@ -321,6 +391,11 @@ export default function CreateLesson() {
               {contentNote && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-3 text-sm text-[var(--muted)]" role="status">
                   {contentNote}
+                </div>
+              )}
+              {extractionWarning && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
+                  {extractionWarning}
                 </div>
               )}
               {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</div>}

@@ -44,7 +44,7 @@ describe('CreateLesson upload', () => {
     render(<MemoryRouter><CreateLesson /></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: /Create a lesson/i })).toBeInTheDocument()
     expect(screen.getByText(/Browse files/i)).toBeInTheDocument()
-    expect(screen.getByText(/TXT or PDF/i)).toBeInTheDocument()
+    expect(screen.getByText(/TXT, DOCX, PDF, PPTX/i)).toBeInTheDocument()
 
     const input = document.getElementById('file-upload') as HTMLInputElement
     const file = new File(['Hello world'], 'lesson.txt', { type: 'text/plain' })

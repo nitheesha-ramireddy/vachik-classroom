@@ -41,7 +41,15 @@ export async function generateLesson(id: string, voice?: string): Promise<Genera
 
 export async function extractDocument(
   file: File,
-): Promise<{ filename: string; text: string; raw_text?: string; character_count: number }> {
+): Promise<{
+  filename: string
+  text: string
+  raw_text?: string
+  character_count: number
+  over_limit?: boolean
+  limit?: number
+  message?: string
+}> {
   const form = new FormData()
   form.append('file', file)
   const { data } = await api.post('/documents/extract', form)

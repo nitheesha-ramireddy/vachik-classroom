@@ -73,7 +73,16 @@ class LessonService:
         self.db.refresh(lesson)
 
         try:
-            result = self.tts.generate(content, lesson.language, selected_voice)
+            from app.services.tts.chunking import synthesize_long_text
+
+            result = synthesize_long_text(
+                self.tts,
+                content,
+                lesson.language,
+                selected_voice,
+                max_chunk_chars=self.settings.tts_max_chunk_chars,
+                max_chunks=self.settings.tts_max_chunks,
+            )
         except ValueError as e:
             lesson.status = "failed"
             lesson.error_message = str(e)

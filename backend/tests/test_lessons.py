@@ -59,3 +59,19 @@ def test_user_lesson_coexists_with_samples(client):
     assert r.json()["is_sample"] is False
     after = client.get("/api/lessons").json()["total"]
     assert after == before + 1
+
+
+def test_create_lesson_at_max_length(client):
+    content = "a" * 20000
+    r = client.post("/api/lessons", json={"title": "Max", "content": content, "language": "en"})
+    assert r.status_code == 201
+    assert len(r.json()["content"]) == 20000
+
+
+def test_create_lesson_exceeds_max_length(client):
+    content = "a" * 20001
+    r = client.post(
+        "/api/lessons",
+        json={"title": "Too long", "content": content, "language": "en"},
+    )
+    assert r.status_code == 422

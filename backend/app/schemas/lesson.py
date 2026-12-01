@@ -5,14 +5,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class LessonCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=20000)
     language: str = Field(min_length=1, max_length=32)
     voice: str | None = Field(default=None, max_length=64)
 
 
 class LessonUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
-    content: str | None = Field(default=None, min_length=1)
+    content: str | None = Field(default=None, min_length=1, max_length=20000)
     language: str | None = Field(default=None, min_length=1, max_length=32)
     voice: str | None = Field(default=None, max_length=64)
 

@@ -22,9 +22,22 @@ class LanguageInfo(BaseModel):
     voices: list[str]
 
 
+class UploadLimit(BaseModel):
+    ext: str
+    max_bytes: int
+    label: str
+
+
+class ContentLimits(BaseModel):
+    max_text_length: int
+    max_extracted_text_length: int
+    upload_limits: list[UploadLimit]
+
+
 class LanguagesResponse(BaseModel):
     items: list[LanguageInfo]
     default_model_id: str
     provider: str
     provider_available: bool
     provider_message: str | None = None
+    limits: ContentLimits | None = None

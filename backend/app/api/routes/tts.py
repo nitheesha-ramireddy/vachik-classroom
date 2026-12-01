@@ -44,7 +44,7 @@ def _normalize_and_validate_text(text: str, language: str) -> str:
 
 
 class TTSGenerateRequest(BaseModel):
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, max_length=20000)
     language: str = Field(min_length=1, max_length=32)
     voice: str | None = Field(default=None, max_length=64)
 
@@ -90,7 +90,16 @@ def generate_tts(
         )
 
     try:
-        result = tts.generate(text, payload.language, payload.voice)
+        from app.services.tts.chunking import synthesize_long_text
+
+        result = synthesize_long_text(
+            tts,
+            text,
+            payload.language,
+            payload.voice,
+            max_chunk_chars=settings.tts_max_chunk_chars,
+            max_chunks=settings.tts_max_chunks,
+        )
     except ValueError as e:
         raise ValidationAppError(str(e)) from e
     except Exception as e:
