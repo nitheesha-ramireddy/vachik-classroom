@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     max_text_length: int = 5000
     max_upload_size_mb: int = 10
 
-    tts_provider: str = "vachik"
-    vachik_model_id: str = "viswamaicoe/vachik-bhava-indic-82M"
+    tts_provider: str = "vachik-spanda"
+    vachik_model_id: str = "viswamaicoe/vachik-spanda-telugu-callcentre-5M"
     vachik_cache_dir: str | None = None
     vachik_device: str = "cpu"
     hf_token: str | None = None

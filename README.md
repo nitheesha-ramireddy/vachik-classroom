@@ -189,10 +189,11 @@ TTS_PROVIDER=vachik VACHIK_MODEL_ID=viswamaicoe/vachik-bhava-indic-82M \
 
 ## Real inference status (current)
 
-- **Model files**: downloaded locally at `backend/models/vachik-bhava-indic-82M/` (gitignored).
-- **Official runtime**: the model card documents `pip install "vachik[bhava]"` / `vachik.from_pretrained(...)`, but the `vachik` package is not publicly available on PyPI and no official source repo was found during investigation.
-- **Checkpoint format**: `vachik-bhava-packed-v1` safetensors with custom abs4/abs8 packed `.q/.s` tensors; stock Kokoro runtime cannot load this checkpoint.
-- **Result**: real Vachik inference is **blocked** until the official `vachik` runtime is available. The app uses a clear VachikProvider interface and deterministic MockTTSProvider for dev/tests; mock audio is never reported as real Vachik output.
+- **Working now (real Vachik Spanda ONNX)**: `viswamaicoe/vachik-spanda-telugu-callcentre-5M` integrated via direct ONNX Runtime (`backend/app/services/tts/spanda.py`), using official model files downloaded to `backend/models/vachik-spanda-telugu-callcentre-5M/` (gitignored). Produces real 16kHz mono WAV audio on CPU.
+  - Set `TTS_PROVIDER=vachik-spanda` and `VACHIK_MODEL_ID=viswamaicoe/vachik-spanda-telugu-callcentre-5M`.
+  - **Telugu only, single voice** (`synth_te_ccF`). This model accepts Telugu script; it **cannot read English notes** or translate English to Telugu speech. English/Latin/digit input is rejected with a clear validation error.
+- **Bhava (blocked)**: `viswamaicoe/vachik-bhava-indic-82M` downloaded locally, but official `vachik` runtime is not publicly available and checkpoint is custom `vachik-bhava-packed-v1` (stock Kokoro incompatible). Provider is ready for when official runtime is published.
+- **Mock**: `TTS_PROVIDER=mock` gives deterministic audio for tests/dev; never reported as real Vachik output.
 
 (See `docs/testing.md` for gating details; real-model test should be skipped unless explicitly enabled.)
 
