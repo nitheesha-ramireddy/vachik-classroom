@@ -14,32 +14,20 @@ AI-powered learning audio platform that converts study materials into spoken les
 
 Official collection: https://huggingface.co/collections/viswamaicoe/vachik-tts
 
-Recommended model for this app: **`viswamaicoe/vachik-bhava-indic-82M`** (multilingual Bhava model, 7 Indian languages + Indian English, 21 voices, 42 MB, CC-BY-SA-4.0).
+**Recommended / integrated models for this app:**
+
+- **English**: `viswamaicoe/vachik-spanda-english-5M` (Apache-2.0) — 16 kHz mono WAV, single voice `synth_en_kk`; integrated via direct ONNX Runtime.
+- **Telugu**: `viswamaicoe/vachik-spanda-telugu-callcentre-5M` (CC-BY-4.0) — 16 kHz mono WAV, single voice `synth_te_ccF`; integrated via direct ONNX Runtime.
+
+**Researched / future:** `viswamaicoe/vachik-bhava-indic-82M` (multilingual Bhava, CC-BY-SA-4.0) was evaluated, but real inference is currently blocked by the unavailable official `vachik` runtime and custom checkpoint format.
 
 See [docs/vachik-model-research.md](docs/vachik-model-research.md) for full research findings.
-
-### Important integration note
-
-The Bhava model card documents a `vachik` Python runtime:
-
-```bash
-pip install "vachik[bhava]"
-```
-
-```python
-import vachik
-tts = vachik.from_pretrained("viswamaicoe/vachik-bhava-indic-82M")
-audio = tts("text", voice="syspin_te_f")
-vachik.save_wav("out.wav", audio, tts.sample_rate)
-```
-
-As of 2026-11-30, the `vachik` package was not discoverable on PyPI/GitHub/Swecha GitLab during research. This repository implements a real `VachikProvider` that uses the documented API when the runtime is installed, and a deterministic `MockTTSProvider` for local development/tests. Mock mode is explicitly labeled and never represented as Vachik inference.
 
 ## Tech stack
 
 - **Backend**: Python, FastAPI, Pydantic, SQLAlchemy, SQLite, Pytest, HTTPX
 - **Frontend**: React, TypeScript, Vite, Tailwind CSS, React Router, Axios, Vitest, React Testing Library, Playwright
-- **TTS**: Vachik provider abstraction (`vachik` real provider + `mock` deterministic provider)
+- **TTS**: Vachik provider abstraction (real Spanda ONNX providers for English/Telugu + mock deterministic provider for tests/dev)
 
 ## Repository structure
 
@@ -173,37 +161,6 @@ npm run test:e2e
 ```
 
 E2E uses mock TTS provider via Playwright `webServer` configuration.
-
-### Real Vachik smoke test (separate)
-
-When the official `vachik` runtime and model are available:
-
-```bash
-cd backend
-TTS_PROVIDER=vachik VACHIK_MODEL_ID=viswamaicoe/vachik-bhava-indic-82M \
-  .venv/bin/pytest -q tests/test_real_vachik_smoke.py
-
-# Direct inference script (writes WAV only locally; never commit generated audio)
-.venv/bin/python scripts/test_vachik_inference.py
-```
-
-## Real inference status (current)
-
-- **Working now (real Vachik Spanda ONNX)**: `viswamaicoe/vachik-spanda-telugu-callcentre-5M` integrated via direct ONNX Runtime (`backend/app/services/tts/spanda.py`), using official model files downloaded to `backend/models/vachik-spanda-telugu-callcentre-5M/` (gitignored). Produces real 16kHz mono WAV audio on CPU.
-  - Set `TTS_PROVIDER=vachik-spanda` and `VACHIK_MODEL_ID=viswamaicoe/vachik-spanda-telugu-callcentre-5M`.
-  - **Telugu only, single voice** (`synth_te_ccF`). This model accepts Telugu script; it **cannot read English notes** or translate English to Telugu speech. English/Latin/digit input is rejected with a clear validation error.
-- **Bhava (blocked)**: `viswamaicoe/vachik-bhava-indic-82M` downloaded locally, but official `vachik` runtime is not publicly available and checkpoint is custom `vachik-bhava-packed-v1` (stock Kokoro incompatible). Provider is ready for when official runtime is published.
-- **Mock**: `TTS_PROVIDER=mock` gives deterministic audio for tests/dev; never reported as real Vachik output.
-
-(See `docs/testing.md` for gating details; real-model test should be skipped unless explicitly enabled.)
-
-## Live demo
-
-1. Start backend with `TTS_PROVIDER=mock` for deterministic demo, or `TTS_PROVIDER=vachik` when runtime/model are available.
-2. Start frontend.
-3. Open dashboard, create a lesson, generate speech, play audio.
-4. Upload TXT/PDF, review extracted text, generate.
-5. Open library, search, play, download, delete.
 
 ## License/attribution notes
 
