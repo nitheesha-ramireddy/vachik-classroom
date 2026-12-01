@@ -12,6 +12,7 @@ export interface Lesson {
   audio_duration_seconds: number | null
   audio_size_bytes: number | null
   error_message: string | null
+  is_sample: boolean
   created_at: string
   updated_at: string
 }

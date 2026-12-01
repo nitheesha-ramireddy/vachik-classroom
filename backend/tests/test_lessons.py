@@ -37,3 +37,25 @@ def test_delete_lesson(client):
     assert d.status_code == 204
     g = client.get(f"/api/lessons/{lid}")
     assert g.status_code == 404
+
+
+def test_curated_samples_seeded(client):
+    r = client.get("/api/lessons")
+    assert r.status_code == 200
+    items = r.json()["items"]
+    samples = [i for i in items if i.get("is_sample")]
+    assert len(samples) == 2
+    langs = {s["language"] for s in samples}
+    assert langs == {"en", "te"}
+
+
+def test_user_lesson_coexists_with_samples(client):
+    before = client.get("/api/lessons").json()["total"]
+    r = client.post(
+        "/api/lessons",
+        json={"title": "Mine", "content": "Hello world", "language": "en"},
+    )
+    assert r.status_code == 201
+    assert r.json()["is_sample"] is False
+    after = client.get("/api/lessons").json()["total"]
+    assert after == before + 1

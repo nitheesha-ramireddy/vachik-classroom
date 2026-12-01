@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 test('1. dashboard loads and navigates to create lesson', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Turn study materials into spoken lessons')).toBeVisible()
+  await page.getByText('About & credits').click()
   await expect(page.getByText('CC-BY-4.0').first()).toBeVisible()
   await page.getByRole('link', { name: 'Create New Lesson' }).click()
   await expect(page.getByRole('heading', { name: 'Create a lesson' })).toBeVisible()

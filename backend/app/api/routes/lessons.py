@@ -29,6 +29,7 @@ def to_response(lesson: Lesson) -> LessonResponse:
         audio_duration_seconds=lesson.audio_duration_seconds,
         audio_size_bytes=lesson.audio_size_bytes,
         error_message=lesson.error_message,
+        is_sample=bool(getattr(lesson, "is_sample", False)),
         created_at=lesson.created_at,
         updated_at=lesson.updated_at,
     )

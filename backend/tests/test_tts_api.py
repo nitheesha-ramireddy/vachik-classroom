@@ -40,3 +40,30 @@ def test_tts_generate_validation(client):
 def test_tts_audio_not_found(client):
     r = client.get("/api/tts/audio/missing.wav")
     assert r.status_code == 404
+
+
+def test_tts_telugu_rejects_latin_text(client):
+    r = client.post(
+        "/api/tts/generate",
+        json={"text": "Hello world", "language": "te"},
+    )
+    assert r.status_code == 422
+    assert "translate" in str(r.json()).lower()
+
+
+def test_tts_telugu_rejects_digits(client):
+    r = client.post(
+        "/api/tts/generate",
+        json={"text": "పాఠం 5", "language": "te"},
+    )
+    assert r.status_code == 422
+    assert "digit" in str(r.json()).lower() or "number" in str(r.json()).lower()
+
+
+def test_tts_english_rejects_digits(client):
+    r = client.post(
+        "/api/tts/generate",
+        json={"text": "Lesson 5", "language": "en"},
+    )
+    assert r.status_code == 422
+    assert "digit" in str(r.json()).lower() or "number" in str(r.json()).lower()

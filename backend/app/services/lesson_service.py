@@ -38,8 +38,8 @@ class LessonService:
         return lesson
 
     def create_lesson(self, payload: LessonCreate) -> Lesson:
-        self._validate_content(payload.content)
         self._validate_language(payload.language, payload.voice)
+        self._validate_content(payload.content, payload.language)
         lesson = Lesson(
             title=payload.title.strip(),
             content=payload.content.strip(),
@@ -61,8 +61,8 @@ class LessonService:
     def generate_audio(self, lesson_id: str, voice: str | None = None) -> Lesson:
         lesson = self.get_lesson(lesson_id)
         selected_voice = voice or lesson.voice
-        self._validate_content(lesson.content)
         self._validate_language(lesson.language, selected_voice)
+        self._validate_content(lesson.content, lesson.language)
 
         lesson.status = "generating"
         lesson.error_message = None
@@ -104,7 +104,7 @@ class LessonService:
         self.db.refresh(lesson)
         return lesson
 
-    def _validate_content(self, content: str) -> None:
+    def _validate_content(self, content: str, language: str | None = None) -> None:
         text = (content or "").strip()
         if not text:
             raise ValidationAppError("Lesson content cannot be empty.")
@@ -113,6 +113,44 @@ class LessonService:
                 f"Lesson content is too long ({len(text)} characters). "
                 f"Maximum allowed is {self.settings.max_text_length}."
             )
+        if language:
+            self._validate_content_for_language(text, language)
+
+    def _validate_content_for_language(self, text: str, language: str) -> None:
+        import re
+
+        if language == "te":
+            # Telugu Spanda accepts Telugu script; be explicit and actionable.
+            latin = re.findall(r"[A-Za-z]", text)
+            digits = re.findall(r"[0-9]", text)
+            if latin:
+                sample = "".join(dict.fromkeys(latin))[:12]
+                raise ValidationAppError(
+                    "Telugu speech is selected, but the content contains Latin/English letters "
+                    f"({sample}...). Vachik Spanda Telugu supports Telugu script only and does not "
+                    "translate English content. Please provide Telugu text, or switch the lesson "
+                    "language to English."
+                )
+            if digits:
+                raise ValidationAppError(
+                    "Telugu speech is selected, but the content contains digits. Please write "
+                    "numbers as Telugu words (for example, 5 as ఐదు) before generating audio."
+                )
+            unsupported = re.findall(r"[^\s\u0C00-\u0C7F.,!?;:()\"'“”‘’\-–—…]", text)
+            if unsupported:
+                sample = "".join(dict.fromkeys(unsupported))[:10]
+                raise ValidationAppError(
+                    f"Telugu speech contains unsupported characters ({sample}). "
+                    "Please use Telugu script and common punctuation."
+                )
+        elif language == "en":
+            # English Spanda currently has no number normalization.
+            digits = re.findall(r"[0-9]", text)
+            if digits:
+                raise ValidationAppError(
+                    "English speech is selected, but the content contains digits. Please write "
+                    "numbers as words (for example, 5 as five) before generating audio."
+                )
 
     def _validate_language(self, language: str, voice: str | None) -> None:
         langs = {lang.code: lang for lang in self.tts.list_languages()}

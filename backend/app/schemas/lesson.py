@@ -31,6 +31,7 @@ class LessonResponse(BaseModel):
     audio_duration_seconds: float | None
     audio_size_bytes: int | None
     error_message: str | None
+    is_sample: bool = False
     created_at: datetime
     updated_at: datetime
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createLesson, extractDocument, generateLesson, getLanguages } from '../api/client'
 import type { LanguagesResponse } from '../types'
@@ -8,30 +8,42 @@ const SAMPLES = [
     title: 'The Solar System',
     language: 'en',
     content:
-      'The Sun is at the center of the solar system. Eight planets revolve around it, including Earth. Each planet has its own path, called an orbit.',
-  },
-  {
-    title: 'Photosynthesis',
-    language: 'en',
-    content:
-      'Photosynthesis is the process by which green plants use sunlight, carbon dioxide, and water to make food. This process also produces oxygen for us to breathe.',
+      'The Sun is at the center of our solar system. Eight planets revolve around it, including Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune. Each planet follows its own orbit around the Sun.',
   },
   {
     title: 'నీటి చక్రం',
     language: 'te',
     content:
-      'నీటి చక్రం అంటే నీరు ఆవిరిగా మారి, మేఘాలుగా ఏర్పడి, వర్షంగా తిరిగి భూమికి చేరే ప్రక్రియ. సూర్యరశ్మి వల్ల నీరు ఆవిరి అవుతుంది.',
-  },
-  {
-    title: 'కిరణజన్య సంయోగక్రియ',
-    language: 'te',
-    content:
-      'ఆకుపచ్చ మొక్కలు సూర్యకాంతి, కార్బన్ డై ఆక్సైడ్ మరియు నీటిని ఉపయోగించి ఆహారాన్ని తయారు చేసే ప్రక్రియను కిరణజన్య సంయోగక్రియ అంటారు.',
+      'నీటి చక్రం అంటే నీరు ఆవిరిగా మారి, మేఘాలుగా ఏర్పడి, వర్షంగా తిరిగి భూమికి చేరే ప్రక్రియ. సూర్యరశ్మి వల్ల నీరు ఆవిరి అవుతుంది. ఈ ప్రక్రియ ప్రకృతిలో నీటి సమతుల్యతను కాపాడుతుంది.',
   },
 ]
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function preflightLanguageIssue(text: string, language: string): string | null {
+  const t = text.trim()
+  if (!t) return null
+  if (language === 'te') {
+    if (/[A-Za-z]/.test(t)) {
+      return 'Telugu speech is selected, but the content contains English/Latin letters. Vachik Spanda Telugu supports Telugu script only and does not translate. Provide Telugu text, or switch to English.'
+    }
+    if (/[0-9]/.test(t)) {
+      return 'Telugu speech is selected, but the content contains digits. Write numbers as Telugu words before generating audio.'
+    }
+  }
+  if (language === 'en' && /[0-9]/.test(t)) {
+    return 'English speech is selected, but the content contains digits. Write numbers as words before generating audio.'
+  }
+  return null
+}
+
 export default function CreateLesson() {
   const nav = useNavigate()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [langs, setLangs] = useState<LanguagesResponse | null>(null)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -40,7 +52,11 @@ export default function CreateLesson() {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [fileName, setFileName] = useState<string | null>(null)
+  const [extracting, setExtracting] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [rawExtractedText, setRawExtractedText] = useState<string | null>(null)
+  const [showOriginal, setShowOriginal] = useState(false)
+  const [dragActive, setDragActive] = useState(false)
 
   useEffect(() => {
     getLanguages()
@@ -54,27 +70,46 @@ export default function CreateLesson() {
   const selectedLang = langs?.items.find((l) => l.code === language)
   const effectiveVoice =
     selectedLang && selectedLang.voices.includes(voice) ? voice : selectedLang?.voices[0] || ''
+  const supportedCodes = (langs?.items || []).map((l) => l.code)
+  const contentIssue = preflightLanguageIssue(content, language)
 
   const onUpload = async (file: File | null) => {
     if (!file) return
     setError(null)
     setStatus('Extracting document...')
+    setExtracting(true)
+    setSelectedFile(file)
     try {
       const res = await extractDocument(file)
       setContent(res.text)
-      setFileName(res.filename)
+      setRawExtractedText(res.raw_text || null)
+      setShowOriginal(false)
       if (!title) setTitle(res.filename.replace(/\.[^.]+$/, ''))
-      setStatus(
-        `Extracted ${res.character_count} characters from ${res.filename}. Review before generating.`,
-      )
+      setStatus(`Extracted ${res.character_count} characters from ${res.filename}. Review and edit before generating.`)
     } catch (e: any) {
-      setError(
-        e?.response?.data?.detail?.message ||
-          e?.response?.data?.detail ||
-          'Document extraction failed',
-      )
+      setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Document extraction failed')
       setStatus(null)
+      setSelectedFile(null)
+      setRawExtractedText(null)
+    } finally {
+      setExtracting(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
     }
+  }
+
+  const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragActive(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) void onUpload(file)
+  }
+
+  const clearSelectedFile = () => {
+    setSelectedFile(null)
+    setRawExtractedText(null)
+    setShowOriginal(false)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const onGenerate = async () => {
@@ -82,6 +117,7 @@ export default function CreateLesson() {
     if (!title.trim()) return setError('Lesson title is required.')
     if (!content.trim()) return setError('Lesson content cannot be empty.')
     if (!language) return setError('Please select a language.')
+    if (contentIssue) return setError(contentIssue)
     setLoading(true)
     setStatus('Creating lesson and generating audio...')
     try {
@@ -94,149 +130,219 @@ export default function CreateLesson() {
       await generateLesson(lesson.id, effectiveVoice || undefined)
       nav(`/lessons/${lesson.id}`)
     } catch (e: any) {
-      setError(
-        e?.response?.data?.detail?.message ||
-          e?.response?.data?.detail ||
-          'Generation failed',
-      )
+      setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Generation failed')
       setStatus(null)
     } finally {
       setLoading(false)
     }
   }
 
-  const supportedCodes = (langs?.items || []).map((l) => l.code)
-  const hasEnglish = supportedCodes.includes('en')
-  const hasTelugu = supportedCodes.includes('te')
-
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Create a lesson</h1>
-        <p className="text-[var(--muted)]">
-          Paste study content or upload a document, review it, then generate audio with Vachik.
+      <div className="max-w-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Create a lesson</h1>
+        <p className="mt-1 text-sm text-[var(--muted)] sm:text-base">
+          Add your lesson text, review it, choose a language, and generate audio.
         </p>
       </div>
 
       {langs && !langs.provider_available && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          TTS provider unavailable: {langs.provider_message || 'Check Vachik model configuration.'}{' '}
-          You can still create lessons, but generation may fail until the runtime is configured.
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">
+          Audio generation is currently unavailable: {langs.provider_message || 'Check TTS configuration.'}
         </div>
       )}
 
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--teal-soft)] p-4 text-sm text-[var(--teal)]">
-        <strong>Supported languages:</strong>{' '}
-        {hasEnglish && hasTelugu
-          ? 'English and Telugu. Each language uses its official Vachik Spanda model. The app does not translate between languages.'
-          : hasTelugu
-            ? 'Telugu only. Vachik Spanda generates Telugu speech from Telugu script; it does not translate English into Telugu.'
-            : 'Use a supported language for the selected provider.'}
-      </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+            <div className="grid gap-5">
+              <div>
+                <label htmlFor="title" className="mb-1.5 block text-sm font-medium">Lesson title</label>
+                <input
+                  id="title"
+                  className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[var(--teal-soft)]"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. The Solar System / నీటి చక్రం"
+                  maxLength={200}
+                />
+              </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
-            <div>
-              <label htmlFor="title" className="mb-1 block text-sm font-medium">
-                Lesson title
-              </label>
-              <input
-                id="title"
-                className="w-full rounded-xl border border-[var(--border)] px-4 py-3"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. The Solar System / నీటి చక్రం"
-              />
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="language" className="mb-1.5 block text-sm font-medium">Language</label>
+                  <select
+                    id="language"
+                    className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[var(--teal-soft)]"
+                    value={language}
+                    onChange={(e) => { setLanguage(e.target.value); setVoice('') }}
+                  >
+                    {langs?.items.map((l) => (
+                      <option key={l.code} value={l.code}>{l.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="voice" className="mb-1.5 block text-sm font-medium">Voice</label>
+                  <select
+                    id="voice"
+                    className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[var(--teal-soft)]"
+                    value={effectiveVoice}
+                    onChange={(e) => setVoice(e.target.value)}
+                  >
+                    {selectedLang?.voices.map((v) => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label htmlFor="language" className="mb-1 block text-sm font-medium">
-                  Language
-                </label>
-                <select
-                  id="language"
-                  className="w-full rounded-xl border border-[var(--border)] px-4 py-3"
-                  value={language}
-                  onChange={(e) => {
-                    setLanguage(e.target.value)
-                    setVoice('')
+                <span className="mb-1.5 block text-sm font-medium">Upload document</span>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Upload document dropzone. Press Enter or Space to browse files."
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      fileInputRef.current?.click()
+                    }
                   }}
+                  onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setDragActive(true) }}
+                  onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setDragActive(true) }}
+                  onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setDragActive(false) }}
+                  onDrop={onDrop}
+                  className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
+                    dragActive
+                      ? 'border-[var(--teal)] bg-[var(--teal-soft)]'
+                      : 'border-[var(--border)] bg-[var(--surface-muted)]/40 hover:border-[var(--teal)] hover:bg-[var(--teal-soft)]/30'
+                  }`}
                 >
-                  {langs?.items.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.name} ({l.code})
-                    </option>
-                  ))}
-                </select>
+                  <input
+                    ref={fileInputRef}
+                    id="file-upload"
+                    type="file"
+                    accept=".txt,.pdf,text/plain,application/pdf"
+                    className="sr-only"
+                    onChange={(e) => onUpload(e.target.files?.[0] || null)}
+                  />
+                  <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-[var(--teal)] shadow-sm" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <path d="M17 8l-5-5-5 5" />
+                      <path d="M12 3v12" />
+                    </svg>
+                  </div>
+                  <p className="text-sm font-medium text-[var(--text)]">
+                    Drag and drop a file here, or
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+                    <label
+                      htmlFor="file-upload"
+                      className="inline-flex cursor-pointer items-center justify-center rounded-full bg-[var(--teal)] px-4 py-2 text-sm font-medium text-white hover:opacity-95"
+                    >
+                      Browse files
+                    </label>
+                    <span className="text-xs text-[var(--muted)]">TXT or PDF, up to 10 MB</span>
+                  </div>
+                  <p className="mt-3 text-xs text-[var(--muted)]">
+                    The extracted text will appear below for review before audio generation.
+                  </p>
+                </div>
+
+                {selectedFile && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-[var(--text)]">{selectedFile.name}</div>
+                      <div className="text-xs text-[var(--muted)]">{formatBytes(selectedFile.size)}</div>
+                    </div>
+                    <div className="flex gap-2">
+                      <label
+                        htmlFor="file-upload"
+                        className="cursor-pointer rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-muted)]"
+                      >
+                        Replace
+                      </label>
+                      <button
+                        type="button"
+                        onClick={clearSelectedFile}
+                        className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {extracting && <p className="mt-2 text-xs text-[var(--muted)]">Extracting document...</p>}
               </div>
+
               <div>
-                <label htmlFor="voice" className="mb-1 block text-sm font-medium">
-                  Voice
-                </label>
-                <select
-                  id="voice"
-                  className="w-full rounded-xl border border-[var(--border)] px-4 py-3"
-                  value={effectiveVoice}
-                  onChange={(e) => setVoice(e.target.value)}
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="content" className="block text-sm font-medium">Lesson content</label>
+                  {rawExtractedText && (
+                    <button
+                      type="button"
+                      onClick={() => setShowOriginal((v) => !v)}
+                      className="text-xs font-medium text-[var(--teal)] hover:underline"
+                    >
+                      {showOriginal ? 'Hide original extracted text' : 'Show original extracted text'}
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  id="content"
+                  className="min-h-56 w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm leading-relaxed outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[var(--teal-soft)]"
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Paste or review lesson content here..."
+                />
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+                  <span>{content.length} characters</span>
+                  <span>Review and edit before generating audio.</span>
+                </div>
+                {showOriginal && rawExtractedText && (
+                  <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-4">
+                    <div className="mb-2 text-xs font-medium text-[var(--text)]">Original extracted text</div>
+                    <pre className="max-h-56 overflow-auto whitespace-pre-wrap text-xs leading-relaxed text-[var(--muted)]">{rawExtractedText}</pre>
+                  </div>
+                )}
+              </div>
+
+              {contentIssue && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
+                  {contentIssue}
+                </div>
+              )}
+              {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</div>}
+              {status && !error && <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]" role="status">{status}</div>}
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  disabled={loading || extracting}
+                  onClick={onGenerate}
+                  className="inline-flex items-center justify-center rounded-full bg-[var(--teal)] px-5 py-3 text-sm font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {selectedLang?.voices.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  Voice options come from the selected model configuration.
-                </p>
+                  {loading ? 'Generating...' : 'Generate Speech'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setTitle(''); setContent(''); setError(null); setStatus(null); clearSelectedFile() }}
+                  className="inline-flex items-center justify-center rounded-full border border-[var(--border)] px-5 py-3 text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                >
+                  Clear form
+                </button>
               </div>
             </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium">Upload document (TXT/PDF)</label>
-              <input
-                type="file"
-                accept=".txt,.pdf,text/plain,application/pdf"
-                onChange={(e) => onUpload(e.target.files?.[0] || null)}
-                className="block w-full text-sm"
-              />
-              {fileName && (
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  Extracted from: {fileName}. Review and edit before generating.
-                </p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="content" className="mb-1 block text-sm font-medium">
-                Lesson content
-              </label>
-              <textarea
-                id="content"
-                className="min-h-52 w-full rounded-xl border border-[var(--border)] px-4 py-3"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Paste or review educational content in the selected language..."
-              />
-              <div className="mt-1 text-xs text-[var(--muted)]">{content.length} characters</div>
-            </div>
-            {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-            {status && (
-              <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]">{status}</div>
-            )}
-            <button
-              disabled={loading}
-              onClick={onGenerate}
-              className="rounded-full bg-[var(--teal)] px-5 py-3 text-sm font-medium text-white disabled:opacity-60"
-            >
-              {loading ? 'Generating...' : 'Generate Speech'}
-            </button>
-          </div>
+          </section>
         </div>
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-          <h2 className="font-semibold">Sample lessons</h2>
-          <p className="mt-1 text-sm text-[var(--muted)]">Use a sample to quickly test the flow.</p>
-          <div className="mt-4 space-y-3">
-            {SAMPLES.filter((s) => supportedCodes.length === 0 || supportedCodes.includes(s.language)).map(
-              (s) => (
+
+        <aside className="space-y-6">
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+            <h2 className="font-semibold">Sample lessons</h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">Use a sample to quickly test the flow.</p>
+            <div className="mt-4 space-y-3">
+              {SAMPLES.filter((s) => supportedCodes.length === 0 || supportedCodes.includes(s.language)).map((s) => (
                 <button
                   key={s.title}
                   onClick={() => {
@@ -244,22 +350,29 @@ export default function CreateLesson() {
                     setContent(s.content)
                     setLanguage(s.language)
                     setVoice('')
+                    setError(null)
+                    setStatus('Sample loaded. Review and generate when ready.')
                   }}
-                  className="block w-full rounded-xl border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-muted)]"
+                  className="block w-full rounded-xl border border-[var(--border)] p-4 text-left transition hover:bg-[var(--surface-muted)]"
                 >
-                  <div className="font-medium">{s.title}</div>
-                  <div className="text-xs text-[var(--muted)]">{s.language.toUpperCase()}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-medium">{s.title}</div>
+                    <span className="rounded-full bg-[var(--teal-soft)] px-2 py-0.5 text-xs text-[var(--teal)]">{s.language.toUpperCase()}</span>
+                  </div>
                 </button>
-              ),
-            )}
-          </div>
-          <div className="mt-6 rounded-xl bg-[var(--surface-muted)] p-4 text-xs text-[var(--muted)]">
-            <div className="font-medium text-[var(--text)]">Models</div>
-            <div>English: Vachik Spanda English 5M (Apache-2.0)</div>
-            <div>Telugu: Vachik Spanda Telugu 5M (CC-BY-4.0)</div>
-            <div>16 kHz mono WAV output</div>
-          </div>
-        </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--muted)] sm:p-6">
+            <h2 className="font-semibold text-[var(--text)]">Before generating</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5">
+              <li>Review extracted content for formatting artifacts.</li>
+              <li>Use the selected language for the lesson text.</li>
+              <li>Write numbers as words when needed for speech.</li>
+            </ul>
+          </section>
+        </aside>
       </div>
     </div>
   )

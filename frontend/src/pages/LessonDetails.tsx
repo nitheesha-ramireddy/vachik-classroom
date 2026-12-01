@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { audioUrl, generateLesson, getLesson } from '../api/client'
 import AudioPlayer from '../components/AudioPlayer'
 import type { Lesson } from '../types'
@@ -10,40 +10,106 @@ export default function LessonDetails() {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
   const load = useCallback(() => {
     return getLesson(id)
-      .then(setLesson)
+      .then((data) => {
+        setLesson(data)
+        setError(null)
+      })
       .catch((e) => setError(e?.response?.data?.detail?.message || 'Failed to load lesson'))
   }, [id])
-  useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
   const onGenerate = async () => {
     if (!lesson) return
-    setLoading(true); setError(null); setStatus('Generating audio...')
-    try { await generateLesson(lesson.id, lesson.voice || undefined); setStatus('Audio generated.'); await load() }
-    catch (e: any) { setError(e?.response?.data?.detail?.message || 'Generation failed'); setStatus(null) }
-    finally { setLoading(false) }
+    setLoading(true)
+    setError(null)
+    setStatus('Generating audio...')
+    try {
+      await generateLesson(lesson.id, lesson.voice || undefined)
+      setStatus('Audio generated.')
+      await load()
+    } catch (e: any) {
+      setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Generation failed')
+      setStatus(null)
+    } finally {
+      setLoading(false)
+    }
   }
-  if (!lesson) return <div className="text-[var(--muted)]">Loading lesson...</div>
+
+  if (!lesson && !error) {
+    return <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]">Loading lesson...</div>
+  }
+
+  if (!lesson) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">{error}</div>
+        <Link to="/library" className="text-sm text-[var(--teal)] hover:underline">Back to library</Link>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{lesson.title}</h1>
-          <p className="text-[var(--muted)]">{lesson.language.toUpperCase()} · {lesson.voice || 'default voice'} · {lesson.status}</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{lesson.title}</h1>
+            {lesson.is_sample && (
+              <span className="rounded-full bg-[var(--teal-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--teal)]">Sample</span>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            {lesson.language.toUpperCase()} · {lesson.voice || 'Default voice'} · {lesson.status}
+          </p>
         </div>
-        <button onClick={onGenerate} disabled={loading} className="rounded-full bg-[var(--teal)] px-5 py-3 text-sm font-medium text-white disabled:opacity-60">{loading ? 'Generating...' : 'Regenerate Audio'}</button>
+        <button
+          onClick={onGenerate}
+          disabled={loading}
+          className="inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--teal)] px-5 py-3 text-sm font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {loading ? 'Generating...' : 'Regenerate Audio'}
+        </button>
       </div>
-      {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      {status && <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]">{status}</div>}
-      {lesson.audio_url && <AudioPlayer src={audioUrl(lesson)!} title="Generated audio" />}
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-        <h2 className="font-semibold">Lesson content</h2>
-        <p className="mt-4 whitespace-pre-wrap text-[var(--muted)]">{lesson.content}</p>
-      </div>
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]">
-        <div>Duration: {lesson.audio_duration_seconds ? `${lesson.audio_duration_seconds.toFixed(1)}s` : '—'}</div>
-        <div>Size: {lesson.audio_size_bytes ? `${(lesson.audio_size_bytes / 1024).toFixed(1)} KB` : '—'}</div>
-        {lesson.error_message && <div className="text-red-700">Error: {lesson.error_message}</div>}
+
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</div>}
+      {status && !error && <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]" role="status">{status}</div>}
+
+      {lesson.audio_url ? (
+        <AudioPlayer src={audioUrl(lesson)!} title="Generated audio" />
+      ) : (
+        <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]">
+          No audio generated yet. Use <span className="font-medium text-[var(--text)]">Regenerate Audio</span> to create audio for this lesson.
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+          <h2 className="font-semibold">Lesson content</h2>
+          <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-[var(--muted)] sm:text-base">
+            {lesson.content}
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm sm:p-6">
+          <h2 className="font-semibold text-[var(--text)]">Audio details</h2>
+          <dl className="mt-4 space-y-3 text-[var(--muted)]">
+            <div className="flex justify-between gap-4"><dt>Status</dt><dd className="font-medium text-[var(--text)]">{lesson.status}</dd></div>
+            <div className="flex justify-between gap-4"><dt>Duration</dt><dd>{lesson.audio_duration_seconds ? `${lesson.audio_duration_seconds.toFixed(1)}s` : '—'}</dd></div>
+            <div className="flex justify-between gap-4"><dt>Size</dt><dd>{lesson.audio_size_bytes ? `${(lesson.audio_size_bytes / 1024).toFixed(1)} KB` : '—'}</dd></div>
+            <div className="flex justify-between gap-4"><dt>Language</dt><dd>{lesson.language.toUpperCase()}</dd></div>
+          </dl>
+          {lesson.error_message && (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-red-700">
+              {lesson.error_message}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   )

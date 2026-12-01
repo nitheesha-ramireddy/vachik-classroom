@@ -47,6 +47,6 @@ backend/data/
 .vscode/
 *.swp
 
-# Model caches
+# Model caches / weights
 .cache/
-models/
+/backend/models/
