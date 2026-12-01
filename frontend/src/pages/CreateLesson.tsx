@@ -5,6 +5,18 @@ import type { LanguagesResponse } from '../types'
 
 const SAMPLES = [
   {
+    title: 'The Solar System',
+    language: 'en',
+    content:
+      'The Sun is at the center of the solar system. Eight planets revolve around it, including Earth. Each planet has its own path, called an orbit.',
+  },
+  {
+    title: 'Photosynthesis',
+    language: 'en',
+    content:
+      'Photosynthesis is the process by which green plants use sunlight, carbon dioxide, and water to make food. This process also produces oxygen for us to breathe.',
+  },
+  {
     title: 'నీటి చక్రం',
     language: 'te',
     content:
@@ -15,12 +27,6 @@ const SAMPLES = [
     language: 'te',
     content:
       'ఆకుపచ్చ మొక్కలు సూర్యకాంతి, కార్బన్ డై ఆక్సైడ్ మరియు నీటిని ఉపయోగించి ఆహారాన్ని తయారు చేసే ప్రక్రియను కిరణజన్య సంయోగక్రియ అంటారు.',
-  },
-  {
-    title: 'గణితం: భిన్నాలు',
-    language: 'te',
-    content:
-      'భిన్నం అనేది ఒక పూర్తి భాగంలో కొంత భాగాన్ని చూపించే సంఖ్య. భిన్నంలో పై సంఖ్యను లవం అని, కింది సంఖ్యను హారం అని అంటారు.',
   },
 ]
 
@@ -44,6 +50,7 @@ export default function CreateLesson() {
       })
       .catch((e) => setError(e?.response?.data?.detail?.message || 'Failed to load languages'))
   }, [])
+
   const selectedLang = langs?.items.find((l) => l.code === language)
   const effectiveVoice =
     selectedLang && selectedLang.voices.includes(voice) ? voice : selectedLang?.voices[0] || ''
@@ -98,7 +105,9 @@ export default function CreateLesson() {
     }
   }
 
-  const isSpanda = langs?.provider?.includes('spanda')
+  const supportedCodes = (langs?.items || []).map((l) => l.code)
+  const hasEnglish = supportedCodes.includes('en')
+  const hasTelugu = supportedCodes.includes('te')
 
   return (
     <div className="space-y-6">
@@ -116,12 +125,14 @@ export default function CreateLesson() {
         </div>
       )}
 
-      {isSpanda && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--teal-soft)] p-4 text-sm text-[var(--teal)]">
-          <strong>Telugu speech only.</strong> Vachik Spanda generates Telugu audio from Telugu script.
-          It does <strong>not</strong> translate English into Telugu. Enter Telugu text, or use a Telugu sample below.
-        </div>
-      )}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--teal-soft)] p-4 text-sm text-[var(--teal)]">
+        <strong>Supported languages:</strong>{' '}
+        {hasEnglish && hasTelugu
+          ? 'English and Telugu. Each language uses its official Vachik Spanda model. The app does not translate between languages.'
+          : hasTelugu
+            ? 'Telugu only. Vachik Spanda generates Telugu speech from Telugu script; it does not translate English into Telugu.'
+            : 'Use a supported language for the selected provider.'}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -135,7 +146,7 @@ export default function CreateLesson() {
                 className="w-full rounded-xl border border-[var(--border)] px-4 py-3"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. నీటి చక్రం"
+                placeholder="e.g. The Solar System / నీటి చక్రం"
               />
             </div>
             <div className="grid gap-4 md:grid-cols-2">
@@ -175,6 +186,9 @@ export default function CreateLesson() {
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  Voice options come from the selected model configuration.
+                </p>
               </div>
             </div>
             <div>
@@ -200,7 +214,7 @@ export default function CreateLesson() {
                 className="min-h-52 w-full rounded-xl border border-[var(--border)] px-4 py-3"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="Paste or review Telugu educational content..."
+                placeholder="Paste or review educational content in the selected language..."
               />
               <div className="mt-1 text-xs text-[var(--muted)]">{content.length} characters</div>
             </div>
@@ -221,25 +235,28 @@ export default function CreateLesson() {
           <h2 className="font-semibold">Sample lessons</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">Use a sample to quickly test the flow.</p>
           <div className="mt-4 space-y-3">
-            {SAMPLES.map((s) => (
-              <button
-                key={s.title}
-                onClick={() => {
-                  setTitle(s.title)
-                  setContent(s.content)
-                  setLanguage(s.language)
-                  setVoice('')
-                }}
-                className="block w-full rounded-xl border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-muted)]"
-              >
-                <div className="font-medium">{s.title}</div>
-                <div className="text-xs text-[var(--muted)]">{s.language.toUpperCase()}</div>
-              </button>
-            ))}
+            {SAMPLES.filter((s) => supportedCodes.length === 0 || supportedCodes.includes(s.language)).map(
+              (s) => (
+                <button
+                  key={s.title}
+                  onClick={() => {
+                    setTitle(s.title)
+                    setContent(s.content)
+                    setLanguage(s.language)
+                    setVoice('')
+                  }}
+                  className="block w-full rounded-xl border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-muted)]"
+                >
+                  <div className="font-medium">{s.title}</div>
+                  <div className="text-xs text-[var(--muted)]">{s.language.toUpperCase()}</div>
+                </button>
+              ),
+            )}
           </div>
           <div className="mt-6 rounded-xl bg-[var(--surface-muted)] p-4 text-xs text-[var(--muted)]">
-            <div className="font-medium text-[var(--text)]">Model</div>
-            <div>Vachik Spanda Telugu (CC-BY-4.0)</div>
+            <div className="font-medium text-[var(--text)]">Models</div>
+            <div>English: Vachik Spanda English 5M (Apache-2.0)</div>
+            <div>Telugu: Vachik Spanda Telugu 5M (CC-BY-4.0)</div>
             <div>16 kHz mono WAV output</div>
           </div>
         </div>

@@ -5,22 +5,22 @@ import type { LanguagesResponse, Lesson } from '../types'
 
 const SAMPLES = [
   {
+    title: 'The Solar System',
+    language: 'en',
+    content:
+      'The Sun is at the center of the solar system. Eight planets revolve around it, including Earth. Each planet follows its own orbit.',
+  },
+  {
     title: 'నీటి చక్రం',
     language: 'te',
     content:
       'నీటి చక్రం అంటే నీరు ఆవిరిగా మారి, మేఘాలుగా ఏర్పడి, వర్షంగా తిరిగి భూమికి చేరే ప్రక్రియ. ఇది ప్రకృతిలో నీటి సమతుల్యతను కాపాడుతుంది.',
   },
   {
-    title: 'కిరణజన్య సంయోగక్రియ',
-    language: 'te',
+    title: 'Photosynthesis',
+    language: 'en',
     content:
-      'కిరణజన్య సంయోగక్రియలో ఆకుపచ్చ మొక్కలు సూర్యకాంతి, కార్బన్ డై ఆక్సైడ్ మరియు నీటిని ఉపయోగించి ఆహారాన్ని తయారు చేస్తాయి.',
-  },
-  {
-    title: 'కంప్యూటర్ అంటే ఏమిటి',
-    language: 'te',
-    content:
-      'కంప్యూటర్ అనేది సమాచారం తీసుకుని, దానిని ప్రాసెస్ చేసి, ఫలితాన్ని ఇవ్వగల ఎలక్ట్రానిక్ పరికరం. ఇది లెక్కలు, డేటా నిల్వ మరియు సంభాషణలో సహాయపడుతుంది.',
+      'Photosynthesis is the process by which green plants use sunlight, carbon dioxide, and water to make food and release oxygen.',
   },
 ]
 
@@ -32,14 +32,17 @@ export default function Dashboard() {
     getLanguages().then(setLangs).catch(() => {})
   }, [])
   const ready = lessons.filter((l) => l.status === 'ready').length
+  const langNames = langs?.items?.map((l) => l.name).join(', ') || 'English, Telugu'
+
   return (
     <div className="space-y-8">
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8">
         <p className="text-sm font-medium text-[var(--teal)]">AI-powered learning audio</p>
         <h1 className="mt-2 text-3xl font-semibold">Turn study materials into spoken lessons</h1>
         <p className="mt-3 max-w-2xl text-[var(--muted)]">
-          Vachik Classroom uses Swecha&apos;s Vachik Spanda TTS model to convert Telugu educational text into
-          natural speech audio. This model generates Telugu speech and does not translate English text into Telugu.
+          Vachik Classroom uses Swecha&apos;s official Vachik Spanda TTS models to convert educational
+          text into speech. English and Telugu are supported with their own Spanda models. The app does
+          not translate between languages.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
@@ -67,10 +70,8 @@ export default function Dashboard() {
           <div className="mt-2 text-3xl font-semibold">{ready}</div>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <div className="text-sm text-[var(--muted)]">Supported language</div>
-          <div className="mt-2 text-xl font-semibold">
-            {langs?.items?.length ? langs.items.map((l) => l.name).join(', ') : 'Telugu'}
-          </div>
+          <div className="text-sm text-[var(--muted)]">Supported languages</div>
+          <div className="mt-2 text-xl font-semibold">{langNames}</div>
           <div className="mt-1 text-xs text-[var(--muted)]">
             {langs?.provider ? `Provider: ${langs.provider}` : 'Provider: vachik-spanda'}
           </div>
@@ -97,12 +98,12 @@ export default function Dashboard() {
               </Link>
             ))}
             {lessons.length === 0 && (
-              <p className="text-sm text-[var(--muted)]">No lessons yet. Create your first Telugu lesson.</p>
+              <p className="text-sm text-[var(--muted)]">No lessons yet. Create your first lesson.</p>
             )}
           </div>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-          <h2 className="text-lg font-semibold">Sample Telugu lessons</h2>
+          <h2 className="text-lg font-semibold">Sample lessons</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
             Sample text only — audio is generated when you create a lesson.
           </p>
@@ -121,11 +122,17 @@ export default function Dashboard() {
       <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]">
         <h2 className="text-base font-semibold text-[var(--text)]">Model attribution</h2>
         <p className="mt-2">
-          Speech generation is powered by Swecha&apos;s <span className="font-medium text-[var(--text)]">Vachik Spanda</span>{' '}
-          model (<span className="font-medium text-[var(--text)]">viswamaicoe/vachik-spanda-telugu-callcentre-5M</span>).
-          The model is licensed under <span className="font-medium text-[var(--text)]">CC-BY-4.0</span>. This
-          integration generates Telugu speech from Telugu script input; it does not translate English into Telugu.
+          Speech generation is powered by Swecha&apos;s official Vachik Spanda models:
         </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <span className="font-medium text-[var(--text)]">English</span>: viswamaicoe/vachik-spanda-english-5M (Apache-2.0)
+          </li>
+          <li>
+            <span className="font-medium text-[var(--text)]">Telugu</span>: viswamaicoe/vachik-spanda-telugu-callcentre-5M (CC-BY-4.0)
+          </li>
+        </ul>
+        <p className="mt-2">Both produce 16 kHz mono WAV audio. The app does not translate between languages.</p>
       </section>
     </div>
   )

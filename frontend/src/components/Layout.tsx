@@ -38,8 +38,9 @@ export default function Layout() {
         <div className="mx-auto max-w-6xl px-6 py-6 text-sm text-[var(--muted)]">
           <div className="font-medium text-[var(--text)]">Vachik Spanda by Swecha / VISWAM.AI</div>
           <div className="mt-1">
-            Model: <span className="text-[var(--text)]">viswamaicoe/vachik-spanda-telugu-callcentre-5M</span> ·
-            License: CC-BY-4.0 · Telugu speech generation only (no English-to-Telugu translation).
+            English: <span className="text-[var(--text)]">vachik-spanda-english-5M</span> (Apache-2.0) ·
+            Telugu: <span className="text-[var(--text)]">vachik-spanda-telugu-callcentre-5M</span> (CC-BY-4.0).
+            16 kHz mono WAV. No translation between languages.
           </div>
         </div>
       </footer>
