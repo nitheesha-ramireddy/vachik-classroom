@@ -17,10 +17,12 @@ from app.services.tts.base import TTSProvider
 router = APIRouter()
 
 
-def _validate_text_for_language(text: str, language: str) -> None:
+def _normalize_and_validate_text(text: str, language: str) -> str:
+    from app.services.text_normalization import normalize_numbers
+
     if language == "te":
+        text = normalize_numbers(text, "te")
         latin = re.findall(r"[A-Za-z]", text)
-        digits = re.findall(r"[0-9]", text)
         if latin:
             sample = "".join(dict.fromkeys(latin))[:12]
             raise ValidationAppError(
@@ -28,11 +30,6 @@ def _validate_text_for_language(text: str, language: str) -> None:
                 f"({sample}...). Vachik Spanda Telugu supports Telugu script only and does not "
                 "translate English content. Please provide Telugu text, or switch the lesson "
                 "language to English."
-            )
-        if digits:
-            raise ValidationAppError(
-                "Telugu speech is selected, but the content contains digits. Please write "
-                "numbers as Telugu words (for example, 5 as ఐదు) before generating audio."
             )
         unsupported = re.findall(r"[^\s\u0C00-\u0C7F.,!?;:()\"'“”‘’\-–—…]", text)
         if unsupported:
@@ -42,11 +39,8 @@ def _validate_text_for_language(text: str, language: str) -> None:
                 "Please use Telugu script and common punctuation."
             )
     elif language == "en":
-        if re.search(r"[0-9]", text):
-            raise ValidationAppError(
-                "English speech is selected, but the content contains digits. Please write "
-                "numbers as words (for example, 5 as five) before generating audio."
-            )
+        text = normalize_numbers(text, "en")
+    return text
 
 
 class TTSGenerateRequest(BaseModel):
@@ -77,13 +71,12 @@ def generate_tts(
     text = payload.text.strip()
     if not text:
         raise ValidationAppError("Text cannot be empty.")
+    text = _normalize_and_validate_text(text, payload.language)
     if len(text) > settings.max_text_length:
         raise ValidationAppError(
             f"Text is too long ({len(text)} characters). "
             f"Maximum allowed is {settings.max_text_length}."
         )
-
-    _validate_text_for_language(text, payload.language)
 
     langs = {lang.code: lang for lang in tts.list_languages()}
     if payload.language not in langs:

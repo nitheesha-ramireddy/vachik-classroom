@@ -31,12 +31,15 @@ function preflightLanguageIssue(text: string, language: string): string | null {
     if (/[A-Za-z]/.test(t)) {
       return 'Telugu speech is selected, but the content contains English/Latin letters. Vachik Spanda Telugu supports Telugu script only and does not translate. Provide Telugu text, or switch to English.'
     }
-    if (/[0-9]/.test(t)) {
-      return 'Telugu speech is selected, but the content contains digits. Write numbers as Telugu words before generating audio.'
-    }
   }
-  if (language === 'en' && /[0-9]/.test(t)) {
-    return 'English speech is selected, but the content contains digits. Write numbers as words before generating audio.'
+  return null
+}
+
+function contentInfo(text: string, language: string): string | null {
+  const t = text.trim()
+  if (!t) return null
+  if (/[0-9]/.test(t) && (language === 'en' || language === 'te')) {
+    return 'Numbers detected: they will be converted to words automatically for speech.'
   }
   return null
 }
@@ -72,6 +75,7 @@ export default function CreateLesson() {
     selectedLang && selectedLang.voices.includes(voice) ? voice : selectedLang?.voices[0] || ''
   const supportedCodes = (langs?.items || []).map((l) => l.code)
   const contentIssue = preflightLanguageIssue(content, language)
+  const contentNote = !contentIssue ? contentInfo(content, language) : null
 
   const onUpload = async (file: File | null) => {
     if (!file) return
@@ -314,6 +318,11 @@ export default function CreateLesson() {
                   {contentIssue}
                 </div>
               )}
+              {contentNote && (
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-3 text-sm text-[var(--muted)]" role="status">
+                  {contentNote}
+                </div>
+              )}
               {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</div>}
               {status && !error && <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]" role="status">{status}</div>}
 
@@ -369,7 +378,7 @@ export default function CreateLesson() {
             <ul className="mt-3 list-disc space-y-2 pl-5">
               <li>Review extracted content for formatting artifacts.</li>
               <li>Use the selected language for the lesson text.</li>
-              <li>Write numbers as words when needed for speech.</li>
+              <li>Numbers are automatically converted to words for speech.</li>
             </ul>
           </section>
         </aside>

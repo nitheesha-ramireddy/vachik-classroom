@@ -222,11 +222,9 @@ class VachikSpandaEnglishProvider:
     def _validate_text(self, text: str) -> str:
         if not isinstance(text, str) or not text.strip():
             raise SpandaEnglishTextError("Text must be a non-empty English sentence.")
-        if re.search(r"\d", text):
-            raise SpandaEnglishTextError(
-                "This Vachik Spanda English model does not support number normalization. "
-                "Please write numbers as words."
-            )
+        from app.services.text_normalization import normalize_numbers
+
+        text = normalize_numbers(text, "en")
         # Allow basic Latin, punctuation, spaces
         if re.search(r"[^\x00-\x7F]", text):
             # allow some common unicode punctuation

@@ -52,7 +52,7 @@ def test_spanda_english_real_inference(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not HAS_MODEL, reason="Local Spanda English model files not present")
-def test_spanda_english_rejects_numbers(tmp_path, monkeypatch):
+def test_spanda_english_normalizes_numbers(tmp_path, monkeypatch):
     monkeypatch.setenv("TTS_PROVIDER", "vachik-spanda-en")
     monkeypatch.setenv("VACHIK_MODEL_ID", str(MODEL_DIR))
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path/'en2.db'}")
@@ -72,6 +72,10 @@ def test_spanda_english_rejects_numbers(tmp_path, monkeypatch):
             "/api/tts/generate",
             json={"text": "There are 5 students.", "language": "en"},
         )
-        assert r.status_code in (422, 500)
-        assert "number" in str(r.json()).lower()
+        assert r.status_code == 200
+        data = r.json()
+        assert data["sample_rate"] == 16000
+        audio = client.get(data["audio_url"])
+        assert audio.status_code == 200
+        assert len(audio.content) > 1000
     reset_settings_cache()

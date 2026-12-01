@@ -39,10 +39,10 @@ class LessonService:
 
     def create_lesson(self, payload: LessonCreate) -> Lesson:
         self._validate_language(payload.language, payload.voice)
-        self._validate_content(payload.content, payload.language)
+        content = self._validate_content(payload.content, payload.language)
         lesson = Lesson(
             title=payload.title.strip(),
-            content=payload.content.strip(),
+            content=content,
             language=payload.language,
             voice=payload.voice,
             status="draft",
@@ -62,8 +62,9 @@ class LessonService:
         lesson = self.get_lesson(lesson_id)
         selected_voice = voice or lesson.voice
         self._validate_language(lesson.language, selected_voice)
-        self._validate_content(lesson.content, lesson.language)
+        content = self._validate_content(lesson.content, lesson.language)
 
+        lesson.content = content
         lesson.status = "generating"
         lesson.error_message = None
         lesson.voice = selected_voice
@@ -72,7 +73,7 @@ class LessonService:
         self.db.refresh(lesson)
 
         try:
-            result = self.tts.generate(lesson.content, lesson.language, selected_voice)
+            result = self.tts.generate(content, lesson.language, selected_voice)
         except ValueError as e:
             lesson.status = "failed"
             lesson.error_message = str(e)
@@ -104,25 +105,28 @@ class LessonService:
         self.db.refresh(lesson)
         return lesson
 
-    def _validate_content(self, content: str, language: str | None = None) -> None:
+    def _validate_content(self, content: str, language: str | None = None) -> str:
         text = (content or "").strip()
         if not text:
             raise ValidationAppError("Lesson content cannot be empty.")
+        if language:
+            text = self._normalize_and_validate_language(text, language)
         if len(text) > self.settings.max_text_length:
             raise ValidationAppError(
                 f"Lesson content is too long ({len(text)} characters). "
                 f"Maximum allowed is {self.settings.max_text_length}."
             )
-        if language:
-            self._validate_content_for_language(text, language)
+        return text
 
-    def _validate_content_for_language(self, text: str, language: str) -> None:
+    def _normalize_and_validate_language(self, text: str, language: str) -> str:
         import re
 
+        from app.services.text_normalization import normalize_numbers
+
         if language == "te":
-            # Telugu Spanda accepts Telugu script; be explicit and actionable.
+            # Normalize digits to Telugu words before script validation.
+            text = normalize_numbers(text, "te")
             latin = re.findall(r"[A-Za-z]", text)
-            digits = re.findall(r"[0-9]", text)
             if latin:
                 sample = "".join(dict.fromkeys(latin))[:12]
                 raise ValidationAppError(
@@ -130,11 +134,6 @@ class LessonService:
                     f"({sample}...). Vachik Spanda Telugu supports Telugu script only and does not "
                     "translate English content. Please provide Telugu text, or switch the lesson "
                     "language to English."
-                )
-            if digits:
-                raise ValidationAppError(
-                    "Telugu speech is selected, but the content contains digits. Please write "
-                    "numbers as Telugu words (for example, 5 as ఐదు) before generating audio."
                 )
             unsupported = re.findall(r"[^\s\u0C00-\u0C7F.,!?;:()\"'“”‘’\-–—…]", text)
             if unsupported:
@@ -144,13 +143,8 @@ class LessonService:
                     "Please use Telugu script and common punctuation."
                 )
         elif language == "en":
-            # English Spanda currently has no number normalization.
-            digits = re.findall(r"[0-9]", text)
-            if digits:
-                raise ValidationAppError(
-                    "English speech is selected, but the content contains digits. Please write "
-                    "numbers as words (for example, 5 as five) before generating audio."
-                )
+            text = normalize_numbers(text, "en")
+        return text
 
     def _validate_language(self, language: str, voice: str | None) -> None:
         langs = {lang.code: lang for lang in self.tts.list_languages()}

@@ -174,16 +174,16 @@ class VachikSpandaProvider:
     def _validate_text(self, text: str) -> str:
         if not isinstance(text, str) or not text.strip():
             raise SpandaTextError("Text must be a non-empty Telugu sentence.")
-        if any(("A" <= c <= "Z") or ("a" <= c <= "z") or ("0" <= c <= "9") for c in text):
+        from app.services.text_normalization import normalize_numbers
+
+        text = normalize_numbers(text, "te")
+        if any(("A" <= c <= "Z") or ("a" <= c <= "z") for c in text):
             raise SpandaTextError(
                 "This Vachik Spanda Telugu model accepts Telugu script only. "
-                "Write numbers as words and avoid Latin letters. "
-                "English text cannot be spoken by this Telugu-only model."
+                "Avoid Latin letters. English text cannot be spoken by this Telugu-only model."
             )
         if not any("\u0c00" <= c <= "\u0c7f" for c in text):
             raise SpandaTextError("Text must contain Telugu script for this model.")
-        allowed = set(VOWELS) | set(SIGNS) | set(CONSONANTS) | set(PUNCTUATION)
-        allowed |= {"్", "ం", "ః", "\u200c", "\u200d", "\u200b", " ", "\n", "\t", "_"}
         return text
 
     def _anusvara(self, next_char: str) -> str:
@@ -196,7 +196,7 @@ class VachikSpandaProvider:
         return "m"
 
     def _phonemize(self, text: str, phone_table: dict[str, int]) -> list[int]:
-        self._validate_text(text)
+        text = self._validate_text(text)
         clean = "".join(c for c in text if c not in "\u200c\u200d\u200b")
         out: list[int] = []
 

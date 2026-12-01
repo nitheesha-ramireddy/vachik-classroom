@@ -51,19 +51,19 @@ def test_tts_telugu_rejects_latin_text(client):
     assert "translate" in str(r.json()).lower()
 
 
-def test_tts_telugu_rejects_digits(client):
+def test_tts_telugu_normalizes_digits(client):
     r = client.post(
         "/api/tts/generate",
         json={"text": "పాఠం 5", "language": "te"},
     )
-    assert r.status_code == 422
-    assert "digit" in str(r.json()).lower() or "number" in str(r.json()).lower()
+    assert r.status_code == 200
+    assert r.json()["audio_url"].startswith("/api/tts/audio/")
 
 
-def test_tts_english_rejects_digits(client):
+def test_tts_english_normalizes_digits(client):
     r = client.post(
         "/api/tts/generate",
         json={"text": "Lesson 5", "language": "en"},
     )
-    assert r.status_code == 422
-    assert "digit" in str(r.json()).lower() or "number" in str(r.json()).lower()
+    assert r.status_code == 200
+    assert r.json()["audio_url"].startswith("/api/tts/audio/")
