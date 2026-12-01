@@ -3,4 +3,4 @@ def test_languages(client):
     assert r.status_code == 200
     data = r.json()
     assert data["provider"] == "mock"
-    assert any(l["code"] == "en" for l in data["items"])
+    assert any(lang["code"] == "en" for lang in data["items"])

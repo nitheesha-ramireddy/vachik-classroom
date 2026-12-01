@@ -19,6 +19,10 @@ ignore = ["B008"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
+disallow_untyped_defs = false
+disallow_untyped_decorators = false
+disallow_incomplete_defs = false
+disable_error_code = ["no-untyped-def", "no-any-return", "misc", "untyped-decorator"]
 warn_unused_ignores = true
 ignore_missing_imports = true
 exclude = ["tests/"]

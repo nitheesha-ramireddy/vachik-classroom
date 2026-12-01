@@ -16,6 +16,6 @@ def test_generate_lesson_audio(client):
 
 
 def test_generate_invalid_language(client):
-    # create directly bypassing? no, use valid create then patch db not exposed; test create validation
+    # Create with invalid language should fail validation.
     r = client.post("/api/lessons", json={"title": "T", "content": "ok", "language": "bad"})
     assert r.status_code == 422

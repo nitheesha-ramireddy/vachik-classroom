@@ -1,4 +1,3 @@
-import io
 
 
 def test_extract_txt(client):

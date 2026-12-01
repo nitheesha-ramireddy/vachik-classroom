@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import documents, health, languages, lessons
+from app.api.routes import documents, health, languages, lessons, tts
 from app.core.config import get_settings
 from app.database.connection import Base, create_db_engine, create_session_factory
 from app.services.audio_storage import AudioStorage
@@ -43,6 +43,7 @@ def create_app() -> FastAPI:
     app.include_router(languages.router, prefix="/api", tags=["languages"])
     app.include_router(lessons.router, prefix="/api", tags=["lessons"])
     app.include_router(documents.router, prefix="/api", tags=["documents"])
+    app.include_router(tts.router, prefix="/api", tags=["tts"])
     return app
 
 

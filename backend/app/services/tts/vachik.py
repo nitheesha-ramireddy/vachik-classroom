@@ -51,9 +51,9 @@ class VachikProvider:
         self._loaded: _LoadedModel | None = None
         self._load_error: str | None = None
 
-    def _import_vachik(self):
+    def _import_vachik(self) -> Any:
         try:
-            import vachik  # type: ignore
+            import vachik
 
             return vachik
         except Exception as e:  # pragma: no cover - depends on env
@@ -173,7 +173,7 @@ class VachikProvider:
 
     def _to_wav_bytes(self, audio: Any, sample_rate: int) -> bytes:
         try:
-            import numpy as np  # type: ignore
+            import numpy as np
         except Exception as e:  # pragma: no cover
             raise RuntimeError("numpy is required for Vachik audio conversion") from e
 
@@ -210,7 +210,7 @@ class VachikProvider:
         wav_bytes = self._to_wav_bytes(audio, loaded.sample_rate)
         duration_seconds = None
         try:
-            import numpy as np  # type: ignore
+            import numpy as np
 
             arr = np.asarray(audio).reshape(-1)
             duration_seconds = float(len(arr) / loaded.sample_rate) if loaded.sample_rate else None

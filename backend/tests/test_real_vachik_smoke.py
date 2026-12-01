@@ -3,7 +3,10 @@ import os
 import pytest
 
 
-@pytest.mark.skipif(os.getenv("VACHIK_INTEGRATION") != "real", reason="Set VACHIK_INTEGRATION=real to run real Vachik smoke test")
+@pytest.mark.skipif(
+    os.getenv("VACHIK_INTEGRATION") != "real",
+    reason="Set VACHIK_INTEGRATION=real to run real Vachik smoke test",
+)
 def test_real_vachik_generation(tmp_path, monkeypatch):
     pytest.importorskip("vachik")
     monkeypatch.setenv("TTS_PROVIDER", "vachik")
@@ -12,14 +15,18 @@ def test_real_vachik_generation(tmp_path, monkeypatch):
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "uploads"))
     monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "storage"))
 
+    from fastapi.testclient import TestClient
+
     from app.core.config import reset_settings_cache
     from app.main import create_app
-    from fastapi.testclient import TestClient
 
     reset_settings_cache()
     app = create_app()
     with TestClient(app) as client:
-        r = client.post("/api/lessons", json={"title": "Real", "content": "నమస్కారం", "language": "te"})
+        r = client.post(
+            "/api/lessons",
+            json={"title": "Real", "content": "నమస్కారం", "language": "te"},
+        )
         assert r.status_code == 201
         lid = r.json()["id"]
         g = client.post(f"/api/lessons/{lid}/generate")
