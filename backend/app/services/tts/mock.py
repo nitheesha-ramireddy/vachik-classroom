@@ -30,6 +30,13 @@ class MockTTSProvider:
     def list_languages(self) -> list[LanguageInfoData]:
         return LANGUAGES
 
+    def frame_limit(self, language: str | None = None) -> int | None:
+        return None
+
+    def estimate_frames(self, text: str, language: str, voice: str | None = None) -> int:
+        # Rough deterministic estimate for tests; mock has no real frame limit.
+        return max(1, len(text.strip()))
+
     def generate(self, text: str, language: str, voice: str | None = None) -> TTSResult:
         lang = next((item for item in LANGUAGES if item.code == language), None)
         if lang is None:

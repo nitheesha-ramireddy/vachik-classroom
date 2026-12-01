@@ -99,6 +99,7 @@ def generate_tts(
             payload.voice,
             max_chunk_chars=settings.tts_max_chunk_chars,
             max_chunks=settings.tts_max_chunks,
+            frame_safety_margin=settings.tts_frame_safety_margin,
         )
     except ValueError as e:
         raise ValidationAppError(str(e)) from e

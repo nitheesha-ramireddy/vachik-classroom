@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     max_upload_pptx_bytes: int = 10 * 1024 * 1024
     tts_max_chunk_chars: int = 1200
     tts_max_chunks: int = 40
+    tts_frame_safety_margin: int = 200
 
     tts_provider: str = "vachik-spanda"
     vachik_model_id: str = "viswamaicoe/vachik-spanda-telugu-callcentre-5M"

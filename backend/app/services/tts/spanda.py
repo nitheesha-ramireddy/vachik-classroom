@@ -19,23 +19,71 @@ SPANDA_LANGUAGES: dict[str, str] = {"te": "Telugu"}
 SPANDA_VOICES: dict[str, list[str]] = {"te": ["synth_te_ccF"]}
 
 VOWELS = {
-    "అ": "a", "ఆ": "aa", "ఇ": "i", "ఈ": "ii", "ఉ": "u", "ఊ": "uu",
-    "ఎ": "e", "ఏ": "ee", "ఐ": "ai", "ఒ": "o", "ఓ": "oo", "ఔ": "au",
-    "ఋ": "rr", "ౠ": "rrh",
+    "అ": "a",
+    "ఆ": "aa",
+    "ఇ": "i",
+    "ఈ": "ii",
+    "ఉ": "u",
+    "ఊ": "uu",
+    "ఎ": "e",
+    "ఏ": "ee",
+    "ఐ": "ai",
+    "ఒ": "o",
+    "ఓ": "oo",
+    "ఔ": "au",
+    "ఋ": "rr",
+    "ౠ": "rrh",
 }
 SIGNS = {
-    "ా": "aa", "ి": "i", "ీ": "ii", "ు": "u", "ూ": "uu",
-    "ె": "e", "ే": "ee", "ై": "ai", "ొ": "o", "ో": "oo",
-    "ౌ": "au", "ృ": "rx", "ౄ": "rrh",
+    "ా": "aa",
+    "ి": "i",
+    "ీ": "ii",
+    "ు": "u",
+    "ూ": "uu",
+    "ె": "e",
+    "ే": "ee",
+    "ై": "ai",
+    "ొ": "o",
+    "ో": "oo",
+    "ౌ": "au",
+    "ృ": "rx",
+    "ౄ": "rrh",
 }
 CONSONANTS = {
-    "క": "k", "ఖ": "kh", "గ": "g", "ఘ": "gh", "ఙ": "ng",
-    "చ": "c", "ఛ": "ch", "జ": "j", "ఝ": "jh", "ఞ": "nj",
-    "ట": "tx", "ఠ": "txh", "డ": "dx", "ఢ": "dxh", "ణ": "nx",
-    "త": "t", "థ": "th", "ద": "d", "ధ": "dh", "న": "n",
-    "ప": "p", "ఫ": "ph", "బ": "b", "భ": "bh", "మ": "m",
-    "య": "y", "ర": "r", "ల": "l", "ళ": "lx", "వ": "w",
-    "శ": "sh", "ష": "sx", "స": "s", "హ": "h",
+    "క": "k",
+    "ఖ": "kh",
+    "గ": "g",
+    "ఘ": "gh",
+    "ఙ": "ng",
+    "చ": "c",
+    "ఛ": "ch",
+    "జ": "j",
+    "ఝ": "jh",
+    "ఞ": "nj",
+    "ట": "tx",
+    "ఠ": "txh",
+    "డ": "dx",
+    "ఢ": "dxh",
+    "ణ": "nx",
+    "త": "t",
+    "థ": "th",
+    "ద": "d",
+    "ధ": "dh",
+    "న": "n",
+    "ప": "p",
+    "ఫ": "ph",
+    "బ": "b",
+    "భ": "bh",
+    "మ": "m",
+    "య": "y",
+    "ర": "r",
+    "ల": "l",
+    "ళ": "lx",
+    "వ": "w",
+    "శ": "sh",
+    "ష": "sx",
+    "స": "s",
+    "హ": "h",
 }
 PUNCTUATION = {",": 4, ".": 5, "?": 6, "!": 7}
 TELUGU_BLOCK = set("".join([chr(c) for c in range(0x0C00, 0x0C80)]))
@@ -111,6 +159,7 @@ class VachikSpandaProvider:
         try:
             import numpy  # noqa: F401
             import onnxruntime  # noqa: F401
+
             self._ensure_files()
             return True
         except Exception as e:
@@ -324,7 +373,16 @@ class VachikSpandaProvider:
             out[i] = state
         return out, state
 
-    def _synthesize(self, loaded: _LoadedSpanda, text: str) -> tuple[Any, int]:
+    def frame_limit(self, language: str | None = None) -> int:
+        loaded = self._load()
+        return int(loaded.config["architecture"]["max_utterance_frames"])
+
+    def estimate_frames(self, text: str, language: str = "te", voice: str | None = None) -> int:
+        loaded = self._load()
+        frames, _, _, _ = self._prepare(text, loaded)
+        return frames
+
+    def _prepare(self, text: str, loaded: _LoadedSpanda):
         import numpy as np
 
         cfg = loaded.config
@@ -342,6 +400,14 @@ class VachikSpandaProvider:
         )
         durations = self._durations(log_durations[0], tokens[0], arch)
         frames = int(durations.sum())
+        return frames, durations, enc, tokens
+
+    def _synthesize(self, loaded: _LoadedSpanda, text: str) -> tuple[Any, int]:
+        import numpy as np
+
+        cfg = loaded.config
+        arch = cfg["architecture"]
+        frames, durations, enc, _tokens = self._prepare(text, loaded)
         if frames == 0:
             raise RuntimeError("The model produced no speech frames.")
         if frames > int(arch["max_utterance_frames"]):
@@ -406,9 +472,9 @@ class VachikSpandaProvider:
                 )
             )[None].astype(np.float32)
             periods = self._periods(ctx)
-            cond = loaded.sessions["conditioning"].run(
-                None, {"features": ctx, "periods": periods}
-            )[0]
+            cond = loaded.sessions["conditioning"].run(None, {"features": ctx, "periods": periods})[
+                0
+            ]
             subframes = []
             for sub in range(4):
                 res = loaded.sessions["vocoder_step"].run(

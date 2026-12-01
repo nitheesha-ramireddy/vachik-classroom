@@ -108,8 +108,9 @@ See `backend/.env.example` and `frontend/.env.example`.
 | `MAX_UPLOAD_DOCX_BYTES` | `5242880` | Max DOCX upload size (5 MB) |
 | `MAX_UPLOAD_PDF_BYTES` | `10485760` | Max PDF upload size (10 MB) |
 | `MAX_UPLOAD_PPTX_BYTES` | `10485760` | Max PPTX upload size (10 MB) |
-| `TTS_MAX_CHUNK_CHARS` | `1200` | Max chars per TTS chunk for long-text safeguards |
+| `TTS_MAX_CHUNK_CHARS` | `1200` | Fallback char chunk size when frame estimation unavailable |
 | `TTS_MAX_CHUNKS` | `40` | Max TTS chunks per generation request |
+| `TTS_FRAME_SAFETY_MARGIN` | `200` | Safety margin subtracted from model frame limit for chunking |
 | `VITE_API_BASE_URL` | `http://localhost:8000/api` | Frontend API base |
 
 ## API endpoints

@@ -159,6 +159,7 @@ class VachikSpandaEnglishProvider:
         try:
             import numpy  # noqa: F401
             import onnxruntime  # noqa: F401
+
             self._ensure_files()
             return True
         except Exception as e:
@@ -395,7 +396,16 @@ class VachikSpandaEnglishProvider:
             out[i] = state
         return out, state
 
-    def _synthesize(self, loaded: _LoadedSpandaEn, text: str) -> tuple[Any, int]:
+    def frame_limit(self, language: str | None = None) -> int:
+        loaded = self._load()
+        return int(loaded.config["architecture"]["max_utterance_frames"])
+
+    def estimate_frames(self, text: str, language: str = "en", voice: str | None = None) -> int:
+        loaded = self._load()
+        frames, _, _, _ = self._prepare(text, loaded)
+        return frames
+
+    def _prepare(self, text: str, loaded: _LoadedSpandaEn):
         import numpy as np
 
         cfg = loaded.config
@@ -415,6 +425,14 @@ class VachikSpandaEnglishProvider:
         )
         durations = self._durations(log_durations[0], tokens[0], arch)
         frames = int(durations.sum())
+        return frames, durations, enc, tokens
+
+    def _synthesize(self, loaded: _LoadedSpandaEn, text: str) -> tuple[Any, int]:
+        import numpy as np
+
+        cfg = loaded.config
+        arch = cfg["architecture"]
+        frames, durations, enc, _tokens = self._prepare(text, loaded)
         if frames == 0:
             raise RuntimeError("The model produced no speech frames.")
         if frames > int(arch["max_utterance_frames"]):
@@ -479,9 +497,9 @@ class VachikSpandaEnglishProvider:
                 )
             )[None].astype(np.float32)
             periods = self._periods(ctx)
-            cond = loaded.sessions["conditioning"].run(
-                None, {"features": ctx, "periods": periods}
-            )[0]
+            cond = loaded.sessions["conditioning"].run(None, {"features": ctx, "periods": periods})[
+                0
+            ]
             subframes = []
             for sub in range(4):
                 res = loaded.sessions["vocoder_step"].run(

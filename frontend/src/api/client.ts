@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { GenerationResponse, LanguageInfo, LanguagesResponse, Lesson, LessonListResponse } from '../types'
+import type { GenerationProgress, GenerationResponse, LanguageInfo, LanguagesResponse, Lesson, LessonListResponse } from '../types'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -36,6 +36,11 @@ export async function deleteLesson(id: string) {
 
 export async function generateLesson(id: string, voice?: string): Promise<GenerationResponse> {
   const { data } = await api.post<GenerationResponse>(`/lessons/${id}/generate`, { voice })
+  return data
+}
+
+export async function getGenerationProgress(id: string): Promise<GenerationProgress> {
+  const { data } = await api.get<GenerationProgress>(`/lessons/${id}/generation-progress`)
   return data
 }
 

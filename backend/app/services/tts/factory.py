@@ -42,6 +42,28 @@ class CompositeSpandaProvider:
     def generate(self, text: str, language: str, voice: str | None = None) -> TTSResult:
         return self._provider_for(language).generate(text, language, voice)
 
+    def frame_limit(self, language: str | None = None) -> int | None:
+        if language:
+            p = self._provider_for(language)
+            fn = getattr(p, "frame_limit", None)
+            return fn(language) if callable(fn) else None
+        limits = []
+        for lang, p in self._providers.items():
+            fn = getattr(p, "frame_limit", None)
+            if callable(fn):
+                val = fn(lang)
+                if val is not None:
+                    limits.append(val)
+        return min(limits) if limits else None
+
+    def estimate_frames(self, text: str, language: str, voice: str | None = None) -> int:
+        p = self._provider_for(language)
+        fn = getattr(p, "estimate_frames", None)
+        if callable(fn):
+            return int(fn(text, language, voice))
+        # Fallback rough estimate
+        return max(1, len(text.strip()))
+
 
 def create_tts_provider(settings: Settings) -> TTSProvider:
     provider = settings.tts_provider.lower().strip()

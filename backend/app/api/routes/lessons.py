@@ -42,9 +42,7 @@ def list_lessons(
     service: LessonService = Depends(get_lesson_service),
 ):
     lessons = service.list_lessons(q=q, language=language)
-    return LessonListResponse(
-        items=[to_response(lesson) for lesson in lessons], total=len(lessons)
-    )
+    return LessonListResponse(items=[to_response(lesson) for lesson in lessons], total=len(lessons))
 
 
 @router.post("/lessons", response_model=LessonResponse, status_code=201)
@@ -82,6 +80,23 @@ def generate_lesson_audio(
         language=lesson.language,
         voice=lesson.voice,
     )
+
+
+@router.get("/lessons/{lesson_id}/generation-progress")
+def get_lesson_generation_progress(lesson_id: str):
+    from app.services.generation_progress import get_progress
+
+    progress = get_progress(lesson_id)
+    if progress is None:
+        return {
+            "lesson_id": lesson_id,
+            "status": "idle",
+            "current_chunk": 0,
+            "total_chunks": 0,
+            "percent": 0,
+            "message": "",
+        }
+    return progress.to_dict()
 
 
 @router.get("/lessons/{lesson_id}/audio")

@@ -60,6 +60,14 @@ class LessonService:
 
     def generate_audio(self, lesson_id: str, voice: str | None = None) -> Lesson:
         lesson = self.get_lesson(lesson_id)
+        if lesson.status == "generating":
+            from app.services.generation_progress import get_progress
+
+            p = get_progress(lesson_id)
+            if p and p.status in {"preparing", "generating"}:
+                raise ValidationAppError(
+                    "Audio generation is already in progress for this lesson. Please wait."
+                )
         selected_voice = voice or lesson.voice
         self._validate_language(lesson.language, selected_voice)
         content = self._validate_content(lesson.content, lesson.language)
@@ -72,9 +80,29 @@ class LessonService:
         self.db.commit()
         self.db.refresh(lesson)
 
-        try:
-            from app.services.tts.chunking import synthesize_long_text
+        from app.services.generation_progress import set_progress
+        from app.services.tts.chunking import ChunkProgress, synthesize_long_text
 
+        set_progress(
+            lesson.id,
+            status="preparing",
+            current_chunk=0,
+            total_chunks=0,
+            percent=0,
+            message="Preparing lesson...",
+        )
+
+        def on_progress(p: ChunkProgress) -> None:
+            set_progress(
+                lesson.id,
+                status="generating" if p.percent < 100 else "complete",
+                current_chunk=p.current_chunk,
+                total_chunks=p.total_chunks,
+                percent=p.percent,
+                message=p.message,
+            )
+
+        try:
             result = synthesize_long_text(
                 self.tts,
                 content,
@@ -82,6 +110,8 @@ class LessonService:
                 selected_voice,
                 max_chunk_chars=self.settings.tts_max_chunk_chars,
                 max_chunks=self.settings.tts_max_chunks,
+                frame_safety_margin=self.settings.tts_frame_safety_margin,
+                on_progress=on_progress,
             )
         except ValueError as e:
             lesson.status = "failed"
@@ -89,6 +119,7 @@ class LessonService:
             lesson.updated_at = utcnow()
             self.db.commit()
             self.db.refresh(lesson)
+            set_progress(lesson.id, status="failed", percent=0, message=str(e))
             raise ValidationAppError(str(e)) from e
         except Exception as e:
             lesson.status = "failed"
@@ -96,6 +127,7 @@ class LessonService:
             lesson.updated_at = utcnow()
             self.db.commit()
             self.db.refresh(lesson)
+            set_progress(lesson.id, status="failed", percent=0, message=str(e))
             raise TTSGenerationError(str(e)) from e
 
         old_audio = lesson.audio_path
@@ -112,6 +144,17 @@ class LessonService:
         lesson.updated_at = utcnow()
         self.db.commit()
         self.db.refresh(lesson)
+        from app.services.generation_progress import get_progress
+
+        prev = get_progress(lesson.id)
+        set_progress(
+            lesson.id,
+            status="complete",
+            current_chunk=prev.total_chunks if prev and prev.total_chunks else 1,
+            total_chunks=prev.total_chunks if prev and prev.total_chunks else 1,
+            percent=100,
+            message="Audio generation complete.",
+        )
         return lesson
 
     def _validate_content(self, content: str, language: str | None = None) -> str:
@@ -161,6 +204,4 @@ class LessonService:
             supported = ", ".join(sorted(langs.keys()))
             raise ValidationAppError(f"Unsupported language '{language}'. Supported: {supported}")
         if voice and voice not in langs[language].voices:
-            raise ValidationAppError(
-                f"Unsupported voice '{voice}' for language '{language}'."
-            )
+            raise ValidationAppError(f"Unsupported voice '{voice}' for language '{language}'.")

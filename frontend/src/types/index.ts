@@ -59,3 +59,13 @@ export interface GenerationResponse {
   language: string | null
   voice: string | null
 }
+
+export interface GenerationProgress {
+  lesson_id: string
+  status: 'idle' | 'preparing' | 'generating' | 'complete' | 'failed'
+  current_chunk: number
+  total_chunks: number
+  percent: number
+  message: string
+  updated_at?: string
+}

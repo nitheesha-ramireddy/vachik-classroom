@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { audioUrl, generateLesson, getLesson } from '../api/client'
+import { audioUrl, generateLesson, getGenerationProgress, getLesson } from '../api/client'
 import AudioPlayer from '../components/AudioPlayer'
-import type { Lesson } from '../types'
+import type { GenerationProgress, Lesson } from '../types'
 
 export default function LessonDetails() {
   const { id = '' } = useParams()
@@ -10,6 +10,7 @@ export default function LessonDetails() {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [progress, setProgress] = useState<GenerationProgress | null>(null)
 
   const load = useCallback(() => {
     return getLesson(id)
@@ -28,15 +29,30 @@ export default function LessonDetails() {
     if (!lesson) return
     setLoading(true)
     setError(null)
-    setStatus('Generating audio...')
+    setProgress(null)
+    setStatus('Preparing lesson...')
+    let poll: ReturnType<typeof setInterval> | null = null
     try {
+      poll = setInterval(async () => {
+        try {
+          const p = await getGenerationProgress(lesson.id)
+          setProgress(p)
+          if (p.message) setStatus(p.message)
+        } catch {
+          // ignore transient polling errors
+        }
+      }, 700)
       await generateLesson(lesson.id, lesson.voice || undefined)
+      if (poll) clearInterval(poll)
+      setProgress({ lesson_id: lesson.id, status: 'complete', current_chunk: 1, total_chunks: 1, percent: 100, message: 'Audio generation complete.' })
       setStatus('Audio generated.')
       await load()
     } catch (e: any) {
+      if (poll) clearInterval(poll)
       setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Generation failed')
       setStatus(null)
     } finally {
+      if (poll) clearInterval(poll)
       setLoading(false)
     }
   }
@@ -78,7 +94,25 @@ export default function LessonDetails() {
       </div>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</div>}
-      {status && !error && <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]" role="status">{status}</div>}
+      {(status || progress) && !error && (
+        <div className="rounded-xl bg-[var(--teal-soft)] p-4 text-sm text-[var(--teal)]" role="status" aria-live="polite">
+          <div className="font-medium">{status || progress?.message || 'Processing...'}</div>
+          {progress && progress.total_chunks > 0 && (
+            <div className="mt-2 space-y-1">
+              <div className="flex flex-wrap justify-between gap-2 text-xs text-[var(--teal)]/90">
+                <span>Chunk {progress.current_chunk} of {progress.total_chunks}</span>
+                <span>{progress.percent}% complete</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/70">
+                <div
+                  className="h-full rounded-full bg-[var(--teal)] transition-all"
+                  style={{ width: `${Math.max(0, Math.min(100, progress.percent))}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {lesson.audio_url ? (
         <AudioPlayer src={audioUrl(lesson)!} title="Generated audio" />
