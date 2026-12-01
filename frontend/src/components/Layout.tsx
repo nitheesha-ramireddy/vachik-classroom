@@ -34,6 +34,15 @@ export default function Layout() {
       <main className="mx-auto max-w-6xl px-6 py-8">
         <Outlet />
       </main>
+      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto max-w-6xl px-6 py-6 text-sm text-[var(--muted)]">
+          <div className="font-medium text-[var(--text)]">Vachik Spanda by Swecha / VISWAM.AI</div>
+          <div className="mt-1">
+            Model: <span className="text-[var(--text)]">viswamaicoe/vachik-spanda-telugu-callcentre-5M</span> ·
+            License: CC-BY-4.0 · Telugu speech generation only (no English-to-Telugu translation).
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

@@ -4,9 +4,24 @@ import { createLesson, extractDocument, generateLesson, getLanguages } from '../
 import type { LanguagesResponse } from '../types'
 
 const SAMPLES = [
-  { title: 'Photosynthesis Basics', language: 'en', content: 'Photosynthesis is the process by which green plants use sunlight, carbon dioxide, and water to produce food and oxygen.' },
-  { title: 'गणित: भिन्न', language: 'hi', content: 'भिन्न वह संख्या है जो किसी whole का हिस्सा दर्शाती है। इसमें अंश और हर होते हैं।' },
-  { title: 'తెలుగు: నీటి చక్రం', language: 'te', content: 'నీటి చక్రం అంటే నీరు ఆవిరిగా మారి, మేఘాలుగా ఏర్పడి, వర్షంగా తిరిగి భూమికి చేరే ప్రక్రియ.' },
+  {
+    title: 'నీటి చక్రం',
+    language: 'te',
+    content:
+      'నీటి చక్రం అంటే నీరు ఆవిరిగా మారి, మేఘాలుగా ఏర్పడి, వర్షంగా తిరిగి భూమికి చేరే ప్రక్రియ. సూర్యరశ్మి వల్ల నీరు ఆవిరి అవుతుంది.',
+  },
+  {
+    title: 'కిరణజన్య సంయోగక్రియ',
+    language: 'te',
+    content:
+      'ఆకుపచ్చ మొక్కలు సూర్యకాంతి, కార్బన్ డై ఆక్సైడ్ మరియు నీటిని ఉపయోగించి ఆహారాన్ని తయారు చేసే ప్రక్రియను కిరణజన్య సంయోగక్రియ అంటారు.',
+  },
+  {
+    title: 'గణితం: భిన్నాలు',
+    language: 'te',
+    content:
+      'భిన్నం అనేది ఒక పూర్తి భాగంలో కొంత భాగాన్ని చూపించే సంఖ్య. భిన్నంలో పై సంఖ్యను లవం అని, కింది సంఖ్యను హారం అని అంటారు.',
+  },
 ]
 
 export default function CreateLesson() {
@@ -14,7 +29,7 @@ export default function CreateLesson() {
   const [langs, setLangs] = useState<LanguagesResponse | null>(null)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [language, setLanguage] = useState('en')
+  const [language, setLanguage] = useState('')
   const [voice, setVoice] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -23,24 +38,34 @@ export default function CreateLesson() {
 
   useEffect(() => {
     getLanguages()
-      .then(setLangs)
+      .then((data) => {
+        setLangs(data)
+        if (data.items.length > 0) setLanguage((prev) => prev || data.items[0].code)
+      })
       .catch((e) => setError(e?.response?.data?.detail?.message || 'Failed to load languages'))
   }, [])
   const selectedLang = langs?.items.find((l) => l.code === language)
   const effectiveVoice =
-    selectedLang && selectedLang.voices.includes(voice) ? voice : (selectedLang?.voices[0] || '')
+    selectedLang && selectedLang.voices.includes(voice) ? voice : selectedLang?.voices[0] || ''
 
   const onUpload = async (file: File | null) => {
     if (!file) return
-    setError(null); setStatus('Extracting document...')
+    setError(null)
+    setStatus('Extracting document...')
     try {
       const res = await extractDocument(file)
       setContent(res.text)
       setFileName(res.filename)
       if (!title) setTitle(res.filename.replace(/\.[^.]+$/, ''))
-      setStatus(`Extracted ${res.character_count} characters from ${res.filename}. Review before generating.`)
+      setStatus(
+        `Extracted ${res.character_count} characters from ${res.filename}. Review before generating.`,
+      )
     } catch (e: any) {
-      setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Document extraction failed')
+      setError(
+        e?.response?.data?.detail?.message ||
+          e?.response?.data?.detail ||
+          'Document extraction failed',
+      )
       setStatus(null)
     }
   }
@@ -50,27 +75,51 @@ export default function CreateLesson() {
     if (!title.trim()) return setError('Lesson title is required.')
     if (!content.trim()) return setError('Lesson content cannot be empty.')
     if (!language) return setError('Please select a language.')
-    setLoading(true); setStatus('Creating lesson and generating audio...')
+    setLoading(true)
+    setStatus('Creating lesson and generating audio...')
     try {
-      const lesson = await createLesson({ title: title.trim(), content: content.trim(), language, voice: effectiveVoice || undefined })
+      const lesson = await createLesson({
+        title: title.trim(),
+        content: content.trim(),
+        language,
+        voice: effectiveVoice || undefined,
+      })
       await generateLesson(lesson.id, effectiveVoice || undefined)
       nav(`/lessons/${lesson.id}`)
     } catch (e: any) {
-      setError(e?.response?.data?.detail?.message || e?.response?.data?.detail || 'Generation failed')
+      setError(
+        e?.response?.data?.detail?.message ||
+          e?.response?.data?.detail ||
+          'Generation failed',
+      )
       setStatus(null)
-    } finally { setLoading(false) }
+    } finally {
+      setLoading(false)
+    }
   }
+
+  const isSpanda = langs?.provider?.includes('spanda')
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Create a lesson</h1>
-        <p className="text-[var(--muted)]">Paste study content or upload a document, review it, then generate audio with Vachik.</p>
+        <p className="text-[var(--muted)]">
+          Paste study content or upload a document, review it, then generate audio with Vachik.
+        </p>
       </div>
 
       {langs && !langs.provider_available && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          TTS provider unavailable: {langs.provider_message || 'Check Vachik model configuration.'} You can still create lessons, but generation may fail until the runtime is configured.
+          TTS provider unavailable: {langs.provider_message || 'Check Vachik model configuration.'}{' '}
+          You can still create lessons, but generation may fail until the runtime is configured.
+        </div>
+      )}
+
+      {isSpanda && (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--teal-soft)] p-4 text-sm text-[var(--teal)]">
+          <strong>Telugu speech only.</strong> Vachik Spanda generates Telugu audio from Telugu script.
+          It does <strong>not</strong> translate English into Telugu. Enter Telugu text, or use a Telugu sample below.
         </div>
       )}
 
@@ -78,36 +127,94 @@ export default function CreateLesson() {
         <div className="space-y-6 lg:col-span-2">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
             <div>
-              <label htmlFor="title" className="mb-1 block text-sm font-medium">Lesson title</label>
-              <input id="title" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Photosynthesis Basics" />
+              <label htmlFor="title" className="mb-1 block text-sm font-medium">
+                Lesson title
+              </label>
+              <input
+                id="title"
+                className="w-full rounded-xl border border-[var(--border)] px-4 py-3"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. నీటి చక్రం"
+              />
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <label htmlFor="language" className="mb-1 block text-sm font-medium">Language</label>
-                <select id="language" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={language} onChange={(e) => { setLanguage(e.target.value); setVoice('') }}>
-                  {langs?.items.map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}
+                <label htmlFor="language" className="mb-1 block text-sm font-medium">
+                  Language
+                </label>
+                <select
+                  id="language"
+                  className="w-full rounded-xl border border-[var(--border)] px-4 py-3"
+                  value={language}
+                  onChange={(e) => {
+                    setLanguage(e.target.value)
+                    setVoice('')
+                  }}
+                >
+                  {langs?.items.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.name} ({l.code})
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
-                <label htmlFor="voice" className="mb-1 block text-sm font-medium">Voice</label>
-                <select id="voice" className="w-full rounded-xl border border-[var(--border)] px-4 py-3" value={effectiveVoice} onChange={(e) => setVoice(e.target.value)}>
-                  {selectedLang?.voices.map((v) => <option key={v} value={v}>{v}</option>)}
+                <label htmlFor="voice" className="mb-1 block text-sm font-medium">
+                  Voice
+                </label>
+                <select
+                  id="voice"
+                  className="w-full rounded-xl border border-[var(--border)] px-4 py-3"
+                  value={effectiveVoice}
+                  onChange={(e) => setVoice(e.target.value)}
+                >
+                  {selectedLang?.voices.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium">Upload document (TXT/PDF)</label>
-              <input type="file" accept=".txt,.pdf,text/plain,application/pdf" onChange={(e) => onUpload(e.target.files?.[0] || null)} className="block w-full text-sm" />
-              {fileName && <p className="mt-1 text-xs text-[var(--muted)]">Extracted from: {fileName}. Review and edit before generating.</p>}
+              <input
+                type="file"
+                accept=".txt,.pdf,text/plain,application/pdf"
+                onChange={(e) => onUpload(e.target.files?.[0] || null)}
+                className="block w-full text-sm"
+              />
+              {fileName && (
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  Extracted from: {fileName}. Review and edit before generating.
+                </p>
+              )}
             </div>
             <div>
-              <label htmlFor="content" className="mb-1 block text-sm font-medium">Lesson content</label>
-              <textarea id="content" className="min-h-52 w-full rounded-xl border border-[var(--border)] px-4 py-3" value={content} onChange={(e) => setContent(e.target.value)} placeholder="Paste or review extracted educational content..." />
+              <label htmlFor="content" className="mb-1 block text-sm font-medium">
+                Lesson content
+              </label>
+              <textarea
+                id="content"
+                className="min-h-52 w-full rounded-xl border border-[var(--border)] px-4 py-3"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="Paste or review Telugu educational content..."
+              />
               <div className="mt-1 text-xs text-[var(--muted)]">{content.length} characters</div>
             </div>
             {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-            {status && <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]">{status}</div>}
-            <button disabled={loading} onClick={onGenerate} className="rounded-full bg-[var(--teal)] px-5 py-3 text-sm font-medium text-white disabled:opacity-60">{loading ? 'Generating...' : 'Generate Speech'}</button>
+            {status && (
+              <div className="rounded-xl bg-[var(--teal-soft)] p-3 text-sm text-[var(--teal)]">{status}</div>
+            )}
+            <button
+              disabled={loading}
+              onClick={onGenerate}
+              className="rounded-full bg-[var(--teal)] px-5 py-3 text-sm font-medium text-white disabled:opacity-60"
+            >
+              {loading ? 'Generating...' : 'Generate Speech'}
+            </button>
           </div>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
@@ -115,11 +222,25 @@ export default function CreateLesson() {
           <p className="mt-1 text-sm text-[var(--muted)]">Use a sample to quickly test the flow.</p>
           <div className="mt-4 space-y-3">
             {SAMPLES.map((s) => (
-              <button key={s.title} onClick={() => { setTitle(s.title); setContent(s.content); setLanguage(s.language); setVoice('') }} className="block w-full rounded-xl border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-muted)]">
+              <button
+                key={s.title}
+                onClick={() => {
+                  setTitle(s.title)
+                  setContent(s.content)
+                  setLanguage(s.language)
+                  setVoice('')
+                }}
+                className="block w-full rounded-xl border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-muted)]"
+              >
                 <div className="font-medium">{s.title}</div>
                 <div className="text-xs text-[var(--muted)]">{s.language.toUpperCase()}</div>
               </button>
             ))}
+          </div>
+          <div className="mt-6 rounded-xl bg-[var(--surface-muted)] p-4 text-xs text-[var(--muted)]">
+            <div className="font-medium text-[var(--text)]">Model</div>
+            <div>Vachik Spanda Telugu (CC-BY-4.0)</div>
+            <div>16 kHz mono WAV output</div>
           </div>
         </div>
       </div>

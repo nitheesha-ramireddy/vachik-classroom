@@ -9,8 +9,10 @@ export default function LessonLibrary() {
   const [q, setQ] = useState('')
   const [language, setLanguage] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const load = useCallback(() => {
-    return listLessons({ q: q || undefined, language: language || undefined })
+  const load = useCallback((nextQ?: string, nextLang?: string) => {
+    const query = nextQ ?? q
+    const lang = nextLang ?? language
+    return listLessons({ q: query || undefined, language: lang || undefined })
       .then((r) => setLessons(r.items))
       .catch((e) => setError(e?.message || 'Failed to load'))
   }, [q, language])
@@ -23,7 +25,7 @@ export default function LessonLibrary() {
         <div className="flex gap-2">
           <input className="rounded-xl border border-[var(--border)] px-4 py-2" placeholder="Search by title" value={q} onChange={(e) => setQ(e.target.value)} />
           <input className="rounded-xl border border-[var(--border)] px-4 py-2 w-28" placeholder="Lang" value={language} onChange={(e) => setLanguage(e.target.value)} />
-          <button onClick={load} className="rounded-full bg-[var(--teal)] px-4 py-2 text-sm text-white">Search</button>
+          <button onClick={() => void load()} className="rounded-full bg-[var(--teal)] px-4 py-2 text-sm text-white">Search</button>
         </div>
       </div>
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
