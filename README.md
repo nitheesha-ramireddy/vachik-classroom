@@ -158,16 +158,6 @@ npm test
 npm run build
 ```
 
-### Playwright E2E
-
-```bash
-cd frontend
-npx playwright install chromium
-npm run test:e2e
-```
-
-E2E uses mock TTS provider via Playwright `webServer` configuration.
-
 ## License/attribution notes
 
 Vachik Bhava model is CC-BY-SA-4.0; follow model card attribution requirements when using real model outputs. This repository does not bundle model weights.
