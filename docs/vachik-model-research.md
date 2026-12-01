@@ -123,3 +123,24 @@ Re-checked for official `vachik` runtime:
 
 **Concrete question for Swecha/VISWAM.AI maintainers**:
 > Where is the official `vachik` Python runtime (documented in `viswamaicoe/vachik-bhava-indic-82M` model card as `pip install "vachik[bhava]"` / `import vachik; vachik.from_pretrained(...)`) published? Please provide the PyPI package name/version, Git repository URL, or installation instructions, and confirm supported Python versions and required system dependencies (e.g., espeak-ng).
+
+## Local model inspection (2026-11-30)
+
+Inspected downloaded local files in `backend/models/vachik-bhava-indic-82M/` (not modified):
+
+- **config.json**: `model_type=vachik-bhava`, `sample_rate=24000`, `n_mels=80`, `n_token=178`, `style_dim=128`, `dim_in=64`, `hidden_dim=512`, `max_conv_dim=512`, `max_dur=50`, `multispeaker=true`, `n_layer=3`, `text_encoder_kernel_size=5`; iSTFTNet vocoder config (`upsample_rates=[10,6]`, `gen_istft_hop_size=5`, `gen_istft_n_fft=20`, etc.); PLBERT config (768/12/12/2048).
+- **tokenizer.json**: `type=vachik-bhava-symbols`; includes `vocab`, `token_rows`, `phone_to_symbols`, `nasal`, `symbol_map_overrides`. Custom Indic phoneme-symbol mapping, not stock Kokoro English tokenizer.
+- **voices.json**: 21 voices across te/kn/ml/ta/hi/mr/bn/en with language, gender, speed, label, data, timbre. 24kHz output.
+- **voices.safetensors**: style vectors `*.s_ac [1,128] F32`, `*.s_pr [1,128] F32` (21 voices).
+- **model.safetensors**: `format=vachik-bhava-packed-v1`, metadata key `vachik_pack` maps 599 logical tensors to pack type/shape (`abs4`, `abs8`, `fp32`); 804 stored tensors total. Quantized weights stored as `.q`/`.s` (U8/I8 codes + F16 per-row scales); biases/norms/small tensors fp32.
+- **Architecture keys**: `bert`, `bert_encoder`, `text_encoder`, `predictor`, `decoder` - Kokoro/StyleTTS2-style layout.
+
+## Upstream compatibility
+
+- Model card states architecture based on Kokoro-82M/StyleTTS2. Inspected `kokoro==0.7.16` source: loads `config.json` + `.pth` via `torch.load` and `load_state_dict`; expects standard module state dict keys.
+- **Incompatible with this checkpoint**: Vachik Bhava uses custom `vachik-bhava-packed-v1` 4-bit/8-bit packed safetensors (`.q/.s` tensors), custom tokenizer/voice format, and requires official Vachik unpack/inference logic. Stock Kokoro cannot load it without the official runtime/converter.
+- **No official compatible runtime found**: `vachik`/`vachik-tts`/`vachik-bhava` not on PyPI; no official GitHub/Swecha GitLab/HF code repo discovered. Model card source link remains `<code-repo-url>`.
+
+## Blocker
+
+Real inference cannot be verified until Swecha/VISWAM.AI publishes the official `vachik` runtime (PyPI package or source repo) with support for `vachik-bhava-packed-v1` checkpoints and the documented `vachik.from_pretrained(...)` API.

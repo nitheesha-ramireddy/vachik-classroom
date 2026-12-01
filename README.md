@@ -122,16 +122,19 @@ See `backend/.env.example` and `frontend/.env.example`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/health` | Health and TTS provider status |
-| GET | `/api/languages` | Supported languages/voices |
+| GET | `/api/health` | Health, model availability, and loading status |
+| GET | `/api/languages` | Supported languages and voices |
+| GET | `/api/voices` | Flat voice/style list |
+| POST | `/api/tts/generate` | Generate audio from text/language/voice |
+| GET | `/api/tts/audio/{audio_id}` | Stream/download generated TTS audio |
 | GET | `/api/lessons` | List lessons (`q`, `language` filters) |
 | POST | `/api/lessons` | Create lesson |
-| GET | `/api/lessons/{id}` | Get lesson |
-| DELETE | `/api/lessons/{id}` | Delete lesson and audio |
-| POST | `/api/lessons/{id}/generate` | Generate audio |
+| GET | `/api/lessons/{lesson_id}` | Get lesson |
+| DELETE | `/api/lessons/{lesson_id}` | Delete lesson and audio |
+| POST | `/api/lessons/{lesson_id}/generate` | Generate audio for a lesson |
 | POST | `/api/documents/extract` | Extract text from TXT/PDF |
-| GET | `/api/lessons/{id}/audio` | Stream/play audio |
-| GET | `/api/lessons/{id}/download` | Download audio |
+| GET | `/api/lessons/{lesson_id}/audio` | Stream/play lesson audio |
+| GET | `/api/lessons/{lesson_id}/download` | Download lesson audio |
 
 ## Testing
 
@@ -177,8 +180,19 @@ When the official `vachik` runtime and model are available:
 
 ```bash
 cd backend
-TTS_PROVIDER=vachik VACHIK_MODEL_ID=viswamaicoe/vachik-bhava-indic-82M pytest -q tests/test_real_vachik_smoke.py
+TTS_PROVIDER=vachik VACHIK_MODEL_ID=viswamaicoe/vachik-bhava-indic-82M \
+  .venv/bin/pytest -q tests/test_real_vachik_smoke.py
+
+# Direct inference script (writes WAV only locally; never commit generated audio)
+.venv/bin/python scripts/test_vachik_inference.py
 ```
+
+## Real inference status (current)
+
+- **Model files**: downloaded locally at `backend/models/vachik-bhava-indic-82M/` (gitignored).
+- **Official runtime**: the model card documents `pip install "vachik[bhava]"` / `vachik.from_pretrained(...)`, but the `vachik` package is not publicly available on PyPI and no official source repo was found during investigation.
+- **Checkpoint format**: `vachik-bhava-packed-v1` safetensors with custom abs4/abs8 packed `.q/.s` tensors; stock Kokoro runtime cannot load this checkpoint.
+- **Result**: real Vachik inference is **blocked** until the official `vachik` runtime is available. The app uses a clear VachikProvider interface and deterministic MockTTSProvider for dev/tests; mock audio is never reported as real Vachik output.
 
 (See `docs/testing.md` for gating details; real-model test should be skipped unless explicitly enabled.)
 
